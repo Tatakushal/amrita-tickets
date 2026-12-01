@@ -3,7 +3,7 @@ const path = require('path');
 const multer = require('multer');
 const { v4: uuidv4 } = require('uuid');
 
-const UPLOAD_ROOT = path.resolve(process.cwd(), 'uploads');
+const UPLOAD_ROOT = process.env.VERCEL ? '/tmp/uploads' : path.resolve(process.cwd(), 'uploads');
 if (!fs.existsSync(UPLOAD_ROOT)) {
   fs.mkdirSync(UPLOAD_ROOT, { recursive: true });
 }

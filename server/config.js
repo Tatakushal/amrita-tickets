@@ -6,12 +6,16 @@ const path = require('path');
  * Branding and validation rules can also be overridden live from the
  * Super Admin Portal (stored in the `platform_settings` table).
  */
+const isVercel = Boolean(process.env.VERCEL);
+
 const config = {
   port: parseInt(process.env.PORT || '3000', 10),
   nodeEnv: process.env.NODE_ENV || 'development',
-  appUrl: process.env.APP_URL || 'http://localhost:3000',
+  appUrl: process.env.APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000'),
   jwtSecret: process.env.JWT_SECRET || 'dev-amrita-tickets-secret-change-in-prod',
-  dbPath: path.resolve(process.cwd(), process.env.DB_PATH || './data/amrita_tickets.sqlite'),
+  dbPath: isVercel
+    ? '/tmp/amrita_tickets.sqlite'
+    : path.resolve(process.cwd(), process.env.DB_PATH || './data/amrita_tickets.sqlite'),
 
   defaults: {
     college_name: process.env.COLLEGE_NAME || 'Amrita Vishwa Vidyapeetham',
