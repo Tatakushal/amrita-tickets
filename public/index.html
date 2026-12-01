@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amrita Events — Campus Ticketing</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark" data-brand-mark>A</span>
+        <span>
+          <span data-brand-name>Amrita Events</span>
+          <span class="brand-sub" data-college-name>Amrita Vishwa Vidyapeetham</span>
+        </span>
+      </a>
+      <nav class="nav-links">
+        <a href="/" class="nav-link active">Discover Events</a>
+        <button id="btn-my-tickets" class="nav-link" style="background:none;border:none;cursor:pointer;">My Tickets</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <span class="hero-badge" data-college-name>Amrita Vishwa Vidyapeetham</span>
+      <h1>Campus events, live passes &amp; auditorium seating.</h1>
+      <p>
+        Browse upcoming tech talks, cultural nights, workshops, seminars, sports, and fests across campus halls.
+      </p>
+    </section>
+
+    <!-- Quick Interactive Category Pills -->
+    <div id="category-pills" class="category-pills" aria-label="Quick category filter">
+      <button type="button" class="cat-pill active" data-cat="">All Events</button>
+    </div>
+
+    <!-- Discovery Filter Bar -->
+    <section class="filter-bar" aria-label="Event filters">
+      <input type="search" id="filter-q" placeholder="Search events, clubs, topics..." />
+      <select id="filter-category">
+        <option value="">All Categories</option>
+      </select>
+      <select id="filter-club">
+        <option value="">All Clubs</option>
+      </select>
+      <select id="filter-venue">
+        <option value="">All Venues</option>
+      </select>
+      <input type="date" id="filter-date" aria-label="Filter by date" />
+      <button id="btn-clear-filters" class="btn btn-secondary">Reset</button>
+    </section>
+
+    <div class="flex-between" style="margin-bottom:16px;">
+      <h2 style="margin:0;font-size:1.25rem;">Upcoming Campus Events</h2>
+      <span id="event-count" class="muted" style="font-size:0.88rem;">Loading...</span>
+    </div>
+
+    <section id="events-grid" class="grid-events"></section>
+
+    <footer style="margin-top:56px;padding-top:18px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;font-size:0.8rem;" class="muted">
+      <span>&copy; <span data-college-name>Amrita Vishwa Vidyapeetham</span></span>
+      <a href="/staff.html" style="color:var(--text-muted);opacity:0.75;">Organizer / Staff Portal</a>
+    </footer>
+  </main>
+
+  <!-- Fast "My Tickets" Modal -->
+  <div id="my-tickets-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="flex-between" style="margin-bottom:14px;">
+        <h3 style="margin:0;">My Tickets</h3>
+        <button id="close-my-tickets" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+      <p class="muted" style="margin-top:0;font-size:0.88rem;">
+        Enter your college roll number or email address to view your passes, live seat assignments, or cancel a booking.
+      </p>
+      <form id="lookup-form" class="flex-gap" style="margin-bottom:16px;">
+        <input id="lookup-query" type="text" placeholder="e.g. AV.SC.U4CSE22001 or student@amrita.edu" required style="flex:1;" />
+        <button type="submit" class="btn btn-primary">Find</button>
+      </form>
+      <div id="lookup-results"></div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/student.js"></script>
+</body>
+</html>

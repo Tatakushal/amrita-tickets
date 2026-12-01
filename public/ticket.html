@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Ticket Pass — Amrita Events</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark" data-brand-mark>A</span>
+        <span>
+          <span data-brand-name>Amrita Events</span>
+          <span class="brand-sub" data-college-name>Amrita Vishwa Vidyapeetham</span>
+        </span>
+      </a>
+      <nav class="nav-links">
+        <a href="/" class="nav-link">&larr; Discover Events</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="two-col">
+      <!-- Left: QR Pass + Live Seat Status -->
+      <section class="card" id="ticket-card">
+        <p class="muted">Loading your live ticket...</p>
+      </section>
+
+      <!-- Right: Seat Map (Greyed out until check-in, then highlights student's seat!) -->
+      <section class="card">
+        <div class="flex-between" style="margin-bottom:12px;">
+          <div>
+            <h3 style="margin:0;">Auditorium Seat Map</h3>
+            <span id="map-subtitle" class="muted" style="font-size:0.84rem;">Live updates enabled</span>
+          </div>
+          <span id="live-indicator" class="pill pill-success">● LIVE</span>
+        </div>
+        <div id="ticket-seat-map"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/seatMap.js"></script>
+  <script src="/js/ticket.js"></script>
+</body>
+</html>

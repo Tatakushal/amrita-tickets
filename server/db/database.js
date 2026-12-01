@@ -1,0 +1,254 @@
+const fs = require('fs');
+const path = require('path');
+const initSqlJs = require('sql.js');
+const config = require('../config');
+
+let sqlDb = null;
+let initialized = false;
+
+/**
+ * Ensures the parent directory exists and persists the in-memory SQLite
+ * database atomically to disk (write temp file -> rename).
+ */
+function persist() {
+  if (!sqlDb) return;
+  const dir = path.dirname(config.dbPath);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  const data = Buffer.from(sqlDb.export());
+  const tmpPath = `${config.dbPath}.tmp`;
+  fs.writeFileSync(tmpPath, data);
+  try {
+    fs.renameSync(tmpPath, config.dbPath);
+  } catch (err) {
+    // Windows EPERM/EBUSY fallback during rapid concurrent scanner writes
+    if (err && (err.code === 'EPERM' || err.code === 'EBUSY')) {
+      fs.copyFileSync(tmpPath, config.dbPath);
+      try { fs.unlinkSync(tmpPath); } catch (_) {}
+    } else {
+      throw err;
+    }
+  }
+}
+
+/**
+ * Converts rows returned by sql.js statement into plain JS objects.
+ */
+function all(sql, params = []) {
+  const stmt = sqlDb.prepare(sql);
+  try {
+    stmt.bind(params);
+    const rows = [];
+    while (stmt.step()) {
+      rows.push(stmt.getAsObject());
+    }
+    return rows;
+  } finally {
+    stmt.free();
+  }
+}
+
+function get(sql, params = []) {
+  const rows = all(sql, params);
+  return rows.length > 0 ? rows[0] : null;
+}
+
+function run(sql, params = [], { skipPersist = false } = {}) {
+  sqlDb.run(sql, params);
+  const lastRow = get('SELECT last_insert_rowid() AS id, changes() AS changes');
+  if (!skipPersist) {
+    persist();
+  }
+  return {
+    lastInsertRowid: lastRow ? lastRow.id : 0,
+    changes: lastRow ? lastRow.changes : 0,
+  };
+}
+
+/**
+ * Runs a synchronous callback inside a SQLite transaction and persists once
+ * on commit. Guarantees atomic seat allocation and duplicate-check safety.
+ */
+function transaction(fn) {
+  sqlDb.run('BEGIN TRANSACTION');
+  try {
+    const result = fn({
+      all,
+      get,
+      run: (sql, params = []) => run(sql, params, { skipPersist: true }),
+    });
+    sqlDb.run('COMMIT');
+    persist();
+    return result;
+  } catch (err) {
+    try {
+      sqlDb.run('ROLLBACK');
+    } catch (_) {
+      // ignore rollback errors if transaction wasn't active
+    }
+    throw err;
+  }
+}
+
+/**
+ * Helper to fetch all platform settings merged with defaults.
+ */
+function getSettings() {
+  const rows = all('SELECT key, value FROM platform_settings');
+  const map = { ...config.defaults };
+  for (const row of rows) {
+    map[row.key] = row.value;
+  }
+  return map;
+}
+
+function setSetting(key, value) {
+  run(
+    `INSERT INTO platform_settings (key, value, updated_at)
+     VALUES (?, ?, datetime('now'))
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
+    [key, String(value ?? '')]
+  );
+}
+
+/**
+ * Generates row letters: 0 -> A, 25 -> Z, 26 -> AA, etc.
+ */
+function indexToRowLabel(index) {
+  let label = '';
+  let n = index;
+  while (n >= 0) {
+    label = String.fromCharCode((n % 26) + 65) + label;
+    n = Math.floor(n / 26) - 1;
+  }
+  return label;
+}
+
+/**
+ * Initializes sql.js, loads existing DB file if present, and applies schema.sql.
+ */
+async function initDatabase() {
+  if (initialized) return;
+  const SQL = await initSqlJs();
+  const dir = path.dirname(config.dbPath);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+
+  if (fs.existsSync(config.dbPath)) {
+    const fileBuffer = fs.readFileSync(config.dbPath);
+    sqlDb = new SQL.Database(fileBuffer);
+  } else {
+    sqlDb = new SQL.Database();
+  }
+
+  const schemaPath = path.join(__dirname, 'schema.sql');
+  const schemaSql = fs.readFileSync(schemaPath, 'utf8');
+  sqlDb.exec(schemaSql);
+
+  // Safe incremental column migrations for existing SQLite databases
+  const clubCols = all('PRAGMA table_info(clubs)').map((c) => c.name);
+  const extraClubCols = [
+    ['tagline', "TEXT DEFAULT ''"],
+    ['logo_url', "TEXT DEFAULT ''"],
+    ['faculty_advisor', "TEXT DEFAULT ''"],
+    ['advisor_email', "TEXT DEFAULT ''"],
+    ['department', "TEXT DEFAULT ''"],
+    ['contact_phone', "TEXT DEFAULT ''"],
+    ['meeting_venue', "TEXT DEFAULT ''"],
+    ['founded_year', "TEXT DEFAULT ''"],
+    ['instagram_url', "TEXT DEFAULT ''"],
+    ['website_url', "TEXT DEFAULT ''"],
+  ];
+  for (const [col, def] of extraClubCols) {
+    if (!clubCols.includes(col)) {
+      sqlDb.run(`ALTER TABLE clubs ADD COLUMN ${col} ${def}`);
+    }
+  }
+
+  // Safe incremental migrations for council_members (is_head) and events (review_note, reviewed_by)
+  const councilCols = all('PRAGMA table_info(council_members)').map((c) => c.name);
+  if (!councilCols.includes('is_head')) {
+    sqlDb.run('ALTER TABLE council_members ADD COLUMN is_head INTEGER NOT NULL DEFAULT 0');
+  }
+  const eventCols = all('PRAGMA table_info(events)').map((c) => c.name);
+  if (!eventCols.includes('review_note')) {
+    sqlDb.run("ALTER TABLE events ADD COLUMN review_note TEXT DEFAULT ''");
+  }
+  if (!eventCols.includes('reviewed_by')) {
+    sqlDb.run("ALTER TABLE events ADD COLUMN reviewed_by TEXT DEFAULT ''");
+  }
+
+  // Migrate seats & event_seats CHECK constraint to allow 'faculty' zone on existing DBs
+  const seatsMeta = get("SELECT sql FROM sqlite_master WHERE type='table' AND name='seats'");
+  if (seatsMeta?.sql && !seatsMeta.sql.includes("'faculty'")) {
+    sqlDb.exec(`
+      PRAGMA foreign_keys = OFF;
+      CREATE TABLE seats_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        venue_id INTEGER NOT NULL,
+        row_label TEXT NOT NULL,
+        seat_number INTEGER NOT NULL,
+        label TEXT NOT NULL,
+        zone TEXT NOT NULL DEFAULT 'general' CHECK (zone IN ('general', 'male', 'female', 'vip', 'faculty')),
+        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled')),
+        FOREIGN KEY (venue_id) REFERENCES venues(id) ON DELETE CASCADE,
+        UNIQUE (venue_id, label)
+      );
+      INSERT INTO seats_new SELECT * FROM seats;
+      DROP TABLE seats;
+      ALTER TABLE seats_new RENAME TO seats;
+      CREATE INDEX IF NOT EXISTS idx_seats_venue ON seats(venue_id);
+
+      CREATE TABLE event_seats_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id INTEGER NOT NULL,
+        seat_id INTEGER NOT NULL,
+        row_label TEXT NOT NULL,
+        seat_number INTEGER NOT NULL,
+        label TEXT NOT NULL,
+        zone TEXT NOT NULL DEFAULT 'general' CHECK (zone IN ('general', 'male', 'female', 'vip', 'faculty')),
+        status TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'booked', 'checked_in', 'disabled')),
+        FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+        FOREIGN KEY (seat_id) REFERENCES seats(id) ON DELETE CASCADE,
+        UNIQUE (event_id, seat_id)
+      );
+      INSERT INTO event_seats_new SELECT * FROM event_seats;
+      DROP TABLE event_seats;
+      ALTER TABLE event_seats_new RENAME TO event_seats;
+      CREATE INDEX IF NOT EXISTS idx_event_seats_event_status ON event_seats(event_id, status);
+      PRAGMA foreign_keys = ON;
+    `);
+  }
+
+  // Seed default platform settings if missing
+  for (const [key, val] of Object.entries(config.defaults)) {
+    sqlDb.run(
+      `INSERT OR IGNORE INTO platform_settings (key, value) VALUES (?, ?)`,
+      [key, String(val)]
+    );
+  }
+
+  // Upgrade old dark theme defaults to Warm Ivory & Amrita Crimson if unchanged
+  sqlDb.run(`UPDATE platform_settings SET value = '#faf7f2' WHERE key = 'theme_bg' AND value = '#0b0f19'`);
+  sqlDb.run(`UPDATE platform_settings SET value = '#a4123f' WHERE key = 'theme_primary' AND value = '#e11d48'`);
+  sqlDb.run(`UPDATE platform_settings SET value = '#d98a18' WHERE key = 'theme_accent' AND value = '#f59e0b'`);
+  // Enable Student Council Head event approval by default
+  sqlDb.run(`UPDATE platform_settings SET value = 'true' WHERE key = 'require_event_approval' AND value = 'false'`);
+
+  persist();
+  initialized = true;
+}
+
+module.exports = {
+  initDatabase,
+  all,
+  get,
+  run,
+  transaction,
+  persist,
+  getSettings,
+  setSetting,
+  indexToRowLabel,
+};

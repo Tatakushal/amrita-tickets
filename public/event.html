@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Event Details — Amrita Events</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark" data-brand-mark>A</span>
+        <span>
+          <span data-brand-name>Amrita Events</span>
+          <span class="brand-sub" data-college-name>Amrita Vishwa Vidyapeetham</span>
+        </span>
+      </a>
+      <nav class="nav-links">
+        <a href="/" class="nav-link">&larr; All Events</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="event-hero" class="hero" style="margin-bottom:24px;">
+      <p class="muted">Loading event details...</p>
+    </div>
+
+    <div class="two-col">
+      <!-- Left: Event Description -->
+      <section style="display:flex;flex-direction:column;gap:20px;">
+        <div class="card">
+          <div class="flex-between" style="margin-bottom:10px;">
+            <h3 style="margin:0;">About This Event</h3>
+            <span id="venue-cap-pill" class="pill pill-info"></span>
+          </div>
+          <p id="event-description" class="muted" style="white-space:pre-line;margin-bottom:0;"></p>
+        </div>
+      </section>
+
+      <!-- Right: Fast Booking Form (Single or Group) -->
+      <section class="card" id="booking-panel">
+        <div class="flex-between" style="margin-bottom:12px;">
+          <h3 style="margin:0;">Instant Ticket Booking</h3>
+          <span id="booking-price-pill" class="pill pill-warning">FREE</span>
+        </div>
+        <p class="muted" style="font-size:0.84rem;margin-top:0;">
+          One ticket per student per event (verified by roll number &amp; email). Your unique QR pass is generated immediately.
+        </p>
+
+        <div id="group-controls" class="hidden" style="margin-bottom:14px;padding:12px;border-radius:10px;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3);">
+          <div class="flex-between">
+            <span style="font-size:0.85rem;font-weight:700;">Group Booking Enabled</span>
+            <button type="button" id="btn-add-member" class="btn btn-secondary btn-sm">+ Add Student</button>
+          </div>
+          <div class="muted" style="font-size:0.78rem;margin-top:4px;">
+            Each student must enter their own roll number &amp; email. Group members are seated together at check-in.
+          </div>
+        </div>
+
+        <form id="booking-form">
+          <div id="attendees-container"></div>
+          <button type="submit" id="btn-book-submit" class="btn btn-primary" style="width:100%;margin-top:6px;">
+            Confirm &amp; Get QR Pass
+          </button>
+        </form>
+
+        <div id="booking-success" class="hidden" style="margin-top:16px;"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/seatMap.js"></script>
+  <script src="/js/event.js"></script>
+</body>
+</html>

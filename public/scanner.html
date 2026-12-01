@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Door QR Scanner — Amrita Events</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark" data-brand-mark>A</span>
+        <span>
+          <span data-brand-name>Amrita Events</span>
+          <span class="brand-sub">Door Check-In Scanner</span>
+        </span>
+      </a>
+      <nav class="nav-links">
+        <a href="/" class="nav-link">Student Portal</a>
+        <a href="/club.html" class="nav-link">Club Portal</a>
+        <a href="/scanner.html" class="nav-link active">Door Scanner</a>
+        <button id="btn-logout" class="btn btn-secondary btn-sm hidden">Logout</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container" style="max-width:860px;">
+    <!-- Scanner Login -->
+    <section id="scanner-auth-view" class="card" style="max-width:460px;margin:20px auto;">
+      <h2 style="margin-top:0;">Event Scanner Sign In</h2>
+      <p class="muted" style="font-size:0.86rem;">
+        Sign in with your event-specific volunteer credentials (created inside the Club Portal).
+      </p>
+      <form id="scanner-login-form">
+        <div class="form-group">
+          <label>Scanner Username</label>
+          <input name="username" required placeholder="e.g. scan_ai_summit" />
+        </div>
+        <div class="form-group">
+          <label>Password / PIN</label>
+          <input name="password" type="password" required placeholder="••••••••" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Start Scanning Session</button>
+      </form>
+    </section>
+
+    <!-- Scanner App -->
+    <section id="scanner-app-view" class="hidden">
+      <div class="card" style="margin-bottom:18px;">
+        <div class="flex-between">
+          <div>
+            <span id="scanner-role-pill" class="pill pill-info">Door Scanner</span>
+            <h2 id="scanner-event-title" style="margin:6px 0 2px;">Loading Event...</h2>
+            <div id="scanner-event-meta" class="muted" style="font-size:0.85rem;"></div>
+          </div>
+          <div id="event-picker-wrap" class="hidden">
+            <select id="scanner-event-picker"></select>
+          </div>
+        </div>
+
+        <div id="scanner-recheck-banner" class="hidden" style="margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(59,130,246,0.18);border:1px solid #3b82f6;font-size:0.86rem;">
+          <strong>RE-CHECK MODE ACTIVE:</strong> Previously checked-in tickets will be re-verified and logged with timestamp.
+        </div>
+
+        <div id="scanner-kpis" class="kpi-grid" style="margin-top:16px;margin-bottom:0;"></div>
+      </div>
+
+      <div class="two-col">
+        <!-- Camera + Manual Token Input -->
+        <div class="card">
+          <div class="flex-between" style="margin-bottom:12px;">
+            <h3 style="margin:0;">Camera QR Scanner</h3>
+            <div class="flex-gap">
+              <button id="btn-start-cam" class="btn btn-primary btn-sm">Start Camera</button>
+              <button id="btn-stop-cam" class="btn btn-secondary btn-sm hidden">Stop</button>
+            </div>
+          </div>
+          <div id="qr-reader" style="width:100%;border-radius:12px;overflow:hidden;background:#000;min-height:220px;"></div>
+
+          <form id="manual-scan-form" class="flex-gap" style="margin-top:14px;">
+            <input id="manual-token-input" type="text" placeholder="Or paste/type QR token (AMR-...)" style="flex:1;" />
+            <button type="submit" class="btn btn-secondary">Verify</button>
+          </form>
+
+          <!-- Clear Visual Feedback Box -->
+          <div id="scan-feedback" class="scan-result hidden"></div>
+        </div>
+
+        <!-- Recent Scans -->
+        <div class="card">
+          <h3 style="margin-top:0;">Recent Scans</h3>
+          <div id="recent-scans-list" class="muted" style="font-size:0.86rem;">Waiting for first scan...</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/scanner.js"></script>
+</body>
+</html>

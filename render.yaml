@@ -1,0 +1,29 @@
+# Render.com Blueprint — 1-Click Free HTTPS Deployment
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: amrita-events-ticketing
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: COLLEGE_NAME
+        value: Amrita Vishwa Vidyapeetham
+      - key: COLLEGE_SHORT_NAME
+        value: Amrita Events
+      - key: THEME_PRIMARY
+        value: "#b83b5e"
+      - key: THEME_ACCENT
+        value: "#e0a458"
+      - key: THEME_BG
+        value: "#faf6ef"
+      - key: ADMIN_EMAIL
+        value: admin@amrita.edu
+      - key: ADMIN_PASSWORD
+        value: Admin@123

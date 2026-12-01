@@ -1,0 +1,815 @@
+(() => {
+  const { api, escapeHtml, showToast, loadBranding, formatDate, policyLabel } = window.App;
+
+  const authView = document.getElementById('club-auth-view');
+  const appView = document.getElementById('club-app-view');
+  const logoutBtn = document.getElementById('btn-logout');
+  const returnAdminBtn = document.getElementById('btn-return-admin');
+  const adminSwitcher = document.getElementById('admin-club-switcher');
+  const createCard = document.getElementById('create-event-card');
+  const dashSection = document.getElementById('event-dashboard-section');
+
+  let activeEventId = null;
+  let activeEventData = null;
+  let socket = null;
+  let createVenueData = null;
+  let createVenueSeats = [];
+  let createSeatOverrides = {}; // seatId -> { status, zone }
+  let activeCreateBrush = 'disabled';
+  let cachedClubMembers = [];
+
+  async function checkSession() {
+    const { authenticated, user } = await api('/api/auth/me');
+    if (authenticated && user?.role === 'club') {
+      authView.classList.add('hidden');
+      adminSwitcher.classList.add('hidden');
+      appView.classList.remove('hidden');
+      logoutBtn.classList.remove('hidden');
+      if (user.impersonatedByAdmin) {
+        returnAdminBtn.classList.remove('hidden');
+      } else {
+        returnAdminBtn.classList.add('hidden');
+      }
+      await initClubPortal();
+    } else if (authenticated && user?.role === 'super_admin') {
+      authView.classList.remove('hidden');
+      appView.classList.add('hidden');
+      logoutBtn.classList.remove('hidden');
+      returnAdminBtn.classList.add('hidden');
+      await loadAdminClubSwitcher();
+    } else {
+      authView.classList.remove('hidden');
+      adminSwitcher.classList.add('hidden');
+      appView.classList.add('hidden');
+      logoutBtn.classList.add('hidden');
+      returnAdminBtn.classList.add('hidden');
+    }
+  }
+
+  async function loadAdminClubSwitcher() {
+    try {
+      const { clubs } = await api('/api/admin/clubs');
+      adminSwitcher.classList.remove('hidden');
+      const sel = document.getElementById('admin-switcher-select');
+      if (!clubs.length) {
+        sel.innerHTML = '<option value="">No clubs created yet (add one in Super Admin)</option>';
+        document.getElementById('btn-admin-enter-club').disabled = true;
+      } else {
+        document.getElementById('btn-admin-enter-club').disabled = false;
+        sel.innerHTML = clubs
+          .map((c) => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.contact_email)})</option>`)
+          .join('');
+      }
+    } catch (_) {}
+  }
+
+  returnAdminBtn.addEventListener('click', async () => {
+    try {
+      await api('/api/auth/return-to-admin', { method: 'POST' });
+      window.location.href = '/admin.html';
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('btn-admin-enter-club').addEventListener('click', async () => {
+    const clubId = document.getElementById('admin-switcher-select').value;
+    if (!clubId) return;
+    try {
+      await api(`/api/admin/clubs/${clubId}/impersonate`, { method: 'POST' });
+      showToast('Entered club portal as Super Admin.', 'success');
+      await checkSession();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  async function initClubPortal() {
+    const [{ club, session }, { venues }] = await Promise.all([
+      api('/api/club/profile'),
+      api('/api/club/venues'),
+    ]);
+
+    document.getElementById('club-heading').textContent = club.name;
+    const whoBadge = session?.memberName && session.memberName !== club.name
+      ? `<span class="pill pill-info">Signed in as ${escapeHtml(session.memberName)} (${escapeHtml(session.memberDesignation || 'Member')})</span> `
+      : '';
+    document.getElementById('club-approval-badge').innerHTML =
+      whoBadge +
+      (club.approved
+        ? `<span class="pill pill-success">Approved Club &bull; Direct Publishing Enabled</span>`
+        : `<span class="pill pill-warning">Pending Super Admin Approval (events will queue for review)</span>`);
+
+    // Populate Club Profile form
+    const profForm = document.getElementById('club-profile-form');
+    if (profForm) {
+      [
+        'name', 'category', 'tagline', 'description', 'logo_url',
+        'faculty_advisor', 'advisor_email', 'department', 'contact_phone',
+        'meeting_venue', 'founded_year', 'instagram_url', 'website_url',
+      ].forEach((field) => {
+        const input = profForm.querySelector(`[name="${field}"]`);
+        if (input) input.value = club[field] || '';
+      });
+    }
+
+    const venueSelect = document.getElementById('event-venue-select');
+    const createForm = document.getElementById('create-event-form');
+    const capInput = createForm?.querySelector('[name="capacity"]');
+    const policySelect = createForm?.querySelector('[name="seating_policy"]');
+
+    if (!venues.length) {
+      venueSelect.innerHTML = '<option value="">No venues added yet (ask Super Admin to add venues)</option>';
+    } else {
+      venueSelect.innerHTML = venues
+        .map(
+          (v) =>
+            `<option value="${v.id}" data-cap="${v.capacity}" data-policy="${escapeHtml(v.gender_split_default || 'mixed')}">${escapeHtml(v.name)} — ${v.capacity} seats (${v.rows}×${v.seats_per_row}) • ${escapeHtml(v.location)}</option>`
+        )
+        .join('');
+
+      const renderCreateSeatMap = () => {
+        const container = document.getElementById('create-event-seat-map');
+        const countBadge = document.getElementById('create-excluded-count');
+        if (!container || !createVenueData) return;
+
+        const displaySeats = createVenueSeats.map((s) => {
+          const ov = createSeatOverrides[s.id];
+          if (s.status === 'disabled') return { ...s, status: 'disabled' };
+          if (ov?.status === 'disabled') return { ...s, status: 'disabled' };
+          return { ...s, zone: ov?.zone || s.zone, status: 'available' };
+        });
+
+        const excludedCount = Object.values(createSeatOverrides).filter((o) => o.status === 'disabled').length;
+        const activeTotal = createVenueSeats.filter((s) => s.status === 'active').length;
+        const remainingActive = Math.max(0, activeTotal - excludedCount);
+
+        if (countBadge) {
+          countBadge.textContent = `${excludedCount} excluded • ${remainingActive} active`;
+        }
+        if (capInput) {
+          capInput.max = String(Math.max(1, remainingActive));
+          capInput.value = String(Math.max(1, remainingActive));
+          capInput.placeholder = `Max ${remainingActive} seats`;
+        }
+
+        window.SeatMap.render(container, {
+          seats: displaySeats,
+          seatsPerRow: createVenueData.seats_per_row,
+          layoutImage: createVenueData.layout_image,
+          showZones: true,
+          onSeatClick: (seat) => {
+            const orig = createVenueSeats.find((s) => s.id === seat.id);
+            if (!orig || orig.status === 'disabled') return;
+            const current = createSeatOverrides[seat.id];
+
+            if (activeCreateBrush === 'disabled') {
+              if (current?.status === 'disabled') {
+                delete createSeatOverrides[seat.id];
+              } else {
+                createSeatOverrides[seat.id] = { status: 'disabled' };
+              }
+            } else {
+              // Paint zone: faculty | vip | male | female | general
+              if (current?.zone === activeCreateBrush && current?.status !== 'disabled') {
+                delete createSeatOverrides[seat.id];
+              } else {
+                createSeatOverrides[seat.id] = { zone: activeCreateBrush, status: 'available' };
+              }
+            }
+            renderCreateSeatMap();
+          },
+        });
+      };
+
+      const syncVenueDefaults = async () => {
+        const opt = venueSelect.selectedOptions[0];
+        if (!opt || !opt.value) return;
+        createSeatOverrides = {};
+        if (policySelect && opt.dataset.policy) {
+          policySelect.value = opt.dataset.policy;
+        }
+        try {
+          const data = await api(`/api/club/venues/${opt.value}/seats`);
+          createVenueData = data.venue;
+          createVenueSeats = data.seats;
+          renderCreateSeatMap();
+        } catch (_) {}
+      };
+
+      document.querySelectorAll('.create-brush-btn').forEach((btn) => {
+        btn.onclick = () => {
+          activeCreateBrush = btn.dataset.brush;
+          document.querySelectorAll('.create-brush-btn').forEach((b) => {
+            b.className = `btn ${b.dataset.brush === 'disabled' ? 'btn-secondary' : 'btn-secondary'} btn-sm create-brush-btn`;
+          });
+          btn.className = `btn ${activeCreateBrush === 'disabled' ? 'btn-danger' : 'btn-primary'} btn-sm create-brush-btn`;
+        };
+      });
+
+      const resetExclBtn = document.getElementById('btn-reset-excluded');
+      if (resetExclBtn) {
+        resetExclBtn.onclick = () => {
+          createSeatOverrides = {};
+          renderCreateSeatMap();
+        };
+      }
+
+      venueSelect.onchange = syncVenueDefaults;
+      syncVenueDefaults();
+    }
+
+    await Promise.all([loadClubEvents(), loadClubMembers(), loadClubAdvisors()]);
+
+    if (typeof window.io === 'function' && !socket) {
+      socket = window.io();
+      socket.on('event:updated', (payload) => {
+        if (activeEventId && Number(payload.eventId) === Number(activeEventId)) {
+          loadEventDashboard(activeEventId);
+        }
+      });
+    }
+  }
+
+  async function loadClubMembers() {
+    const { members } = await api('/api/club/members');
+    cachedClubMembers = members;
+
+    // Populate "Club Members Involved" checkboxes in Create Event form & Dashboard dropdown
+    const picker = document.getElementById('create-event-members-picker');
+    if (picker) {
+      picker.innerHTML = members.length
+        ? members
+            .map(
+              (m) => `
+              <label style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);cursor:pointer;margin:0;font-size:0.82rem;">
+                <input type="checkbox" class="create-org-cb" value="${m.id}" style="width:auto;min-height:auto;" />
+                <span><strong>${escapeHtml(m.name)}</strong> (${escapeHtml(m.designation)})</span>
+              </label>`
+            )
+            .join('')
+        : '<span class="muted" style="font-size:0.82rem;">No club members added yet.</span>';
+    }
+    const dashSelect = document.getElementById('dash-organizer-select');
+    if (dashSelect) {
+      dashSelect.innerHTML = members.length
+        ? members.map((m) => `<option value="${m.id}">${escapeHtml(m.name)} (${escapeHtml(m.designation)})</option>`).join('')
+        : '<option value="">Add members in Club Members tab first</option>';
+    }
+
+    const el = document.getElementById('club-members-table');
+    if (!members.length) {
+      el.innerHTML = '<div style="padding:18px;" class="muted">No club members added yet. Add your office bearers &amp; coordinators above.</div>';
+      return;
+    }
+
+    el.innerHTML = `
+      <table>
+        <thead>
+          <tr><th>Member</th><th>Designation</th><th>Roll / Dept / Yr</th><th>Contact</th><th>Portal Login</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          ${members
+            .map(
+              (m) => `
+              <tr>
+                <td><strong>${escapeHtml(m.name)}</strong></td>
+                <td><span class="pill pill-info">${escapeHtml(m.designation)}</span></td>
+                <td style="font-size:0.82rem;">${escapeHtml(m.roll_number || '—')}<br /><span class="muted">${escapeHtml(m.department || '')} ${escapeHtml(m.year || '')}</span></td>
+                <td style="font-size:0.82rem;">${escapeHtml(m.email)}<br /><span class="muted">${escapeHtml(m.phone || '')}</span></td>
+                <td><span class="pill ${m.can_login ? 'pill-success' : 'pill-muted'}">${m.can_login ? 'Login Active' : 'Roster Only'}</span></td>
+                <td>
+                  <div class="flex-gap">
+                    <button class="btn btn-secondary btn-sm" data-set-member-pass="${m.id}" data-member-name="${escapeHtml(m.name)}">
+                      ${m.can_login ? 'Reset Pass' : 'Enable Login'}
+                    </button>
+                    ${m.can_login ? `<button class="btn btn-secondary btn-sm" data-revoke-member="${m.id}">Disable Login</button>` : ''}
+                    <button class="btn btn-danger btn-sm" data-del-member="${m.id}">Remove</button>
+                  </div>
+                </td>
+              </tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+
+    el.querySelectorAll('[data-set-member-pass]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const pwd = prompt(`Set a Club Portal login password (min 6 chars) for ${btn.dataset.memberName}:`);
+        if (!pwd) return;
+        try {
+          await api(`/api/club/members/${btn.dataset.setMemberPass}`, {
+            method: 'PATCH',
+            body: { can_login: true, password: pwd },
+          });
+          showToast('Member login enabled / password updated!', 'success');
+          loadClubMembers();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    });
+
+    el.querySelectorAll('[data-revoke-member]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await api(`/api/club/members/${btn.dataset.revokeMember}`, {
+          method: 'PATCH',
+          body: { can_login: false },
+        });
+        showToast('Member portal login disabled.', 'info');
+        loadClubMembers();
+      });
+    });
+
+    el.querySelectorAll('[data-del-member]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Remove this member from the club?')) return;
+        await api(`/api/club/members/${btn.dataset.delMember}`, { method: 'DELETE' });
+        showToast('Member removed.', 'success');
+        loadClubMembers();
+      });
+    });
+  }
+
+  async function loadClubEvents() {
+    const { events } = await api('/api/club/events');
+    const container = document.getElementById('club-events-list');
+
+    if (!events.length) {
+      container.innerHTML = '<div style="padding:20px;" class="muted">No events created yet. Click "+ Create New Event" to schedule one.</div>';
+      return;
+    }
+
+    container.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Event</th>
+            <th>Venue &amp; Schedule</th>
+            <th>Status</th>
+            <th>Booked / Checked In</th>
+            <th>Scanners</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${events
+            .map(
+              (ev) => `
+              <tr>
+                <td>
+                  <strong>${escapeHtml(ev.title)}</strong><br />
+                  <span class="muted" style="font-size:0.78rem;">${escapeHtml(ev.category)} &bull; ${escapeHtml(policyLabel(ev.seating_policy))}</span>
+                </td>
+                <td>
+                  ${escapeHtml(ev.venue_name)}<br />
+                  <span class="muted" style="font-size:0.78rem;">${escapeHtml(formatDate(ev.event_date))} (${ev.start_time}–${ev.end_time})</span>
+                </td>
+                <td><span class="pill ${ev.status === 'published' ? 'pill-success' : ev.status === 'cancelled' ? 'pill-danger' : 'pill-warning'}">${escapeHtml(ev.status)}</span></td>
+                <td><strong>${ev.booked_count}</strong> / ${ev.capacity} <span class="muted">(${ev.checked_in_count} in)</span></td>
+                <td>${ev.scanner_count}</td>
+                <td>
+                  <div class="flex-gap">
+                    <button class="btn btn-primary btn-sm" data-open-dash="${ev.id}">Dashboard</button>
+                    <a href="/scanner.html?event_id=${ev.id}" class="btn btn-secondary btn-sm">Scan</a>
+                  </div>
+                </td>
+              </tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+
+    container.querySelectorAll('[data-open-dash]').forEach((btn) => {
+      btn.addEventListener('click', () => loadEventDashboard(Number(btn.dataset.openDash)));
+    });
+  }
+
+  async function loadEventDashboard(eventId) {
+    activeEventId = eventId;
+    if (socket) socket.emit('join:event', eventId);
+
+    const data = await api(`/api/club/events/${eventId}/dashboard`);
+    const { scanners } = await api(`/api/club/events/${eventId}/scanners`);
+    activeEventData = data.event;
+
+    dashSection.classList.remove('hidden');
+    document.getElementById('dash-event-title').textContent = data.event.title;
+    document.getElementById('dash-event-meta').textContent = `${data.event.venue_name} • ${formatDate(data.event.event_date)} • ${data.event.start_time}–${data.event.end_time} • ${policyLabel(data.event.seating_policy)}`;
+    document.getElementById('dash-scanner-link').href = `/scanner.html?event_id=${eventId}`;
+    document.getElementById('dash-csv-link').href = `/api/club/events/${eventId}/export.csv`;
+
+    const s = data.stats;
+    document.getElementById('dash-kpis').innerHTML = `
+      <div class="kpi-card"><div class="kpi-label">Total Capacity</div><div class="kpi-value">${s.total_seats}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Booked</div><div class="kpi-value" style="color:#fbbf24">${s.booked}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Checked In</div><div class="kpi-value" style="color:#34d399">${s.checked_in}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Pending Scan</div><div class="kpi-value" style="color:#60a5fa">${s.pending_scan}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Remaining</div><div class="kpi-value">${s.remaining}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Re-Checks</div><div class="kpi-value" style="color:#c084fc">${s.recheck_scans}</div></div>
+    `;
+
+    const recheckInput = document.getElementById('recheck-label-input');
+    const recheckBtn = document.getElementById('btn-toggle-recheck');
+    recheckInput.value = data.event.recheck_window_label || 'Post-Lunch Session';
+    recheckBtn.textContent = data.event.recheck_mode ? 'Disable Re-Check (ACTIVE)' : 'Enable Re-Check';
+    recheckBtn.className = data.event.recheck_mode ? 'btn btn-success btn-sm' : 'btn btn-secondary btn-sm';
+
+    window.SeatMap.render(document.getElementById('dash-seat-map'), {
+      seats: data.seats,
+      seatsPerRow: data.event.venue_seats_per_row,
+      layoutImage: data.event.venue_layout_image,
+      showZones: true,
+      onSeatClick: (seat) => {
+        const box = document.getElementById('seat-inspector-body');
+        if (!seat.attendee_name) {
+          box.innerHTML = `<strong>Seat ${escapeHtml(seat.label)}</strong><br />Zone: ${escapeHtml(seat.zone.toUpperCase())}<br />Status: ${escapeHtml(seat.status.toUpperCase())}<br /><span class="muted">No attendee assigned yet.</span>`;
+        } else {
+          box.innerHTML = `
+            <div style="font-size:1.1rem;font-weight:800;margin-bottom:6px;">Seat ${escapeHtml(seat.label)}</div>
+            <div><strong>Attendee:</strong> ${escapeHtml(seat.attendee_name)}</div>
+            <div><strong>Roll No:</strong> ${escapeHtml(seat.roll_number)}</div>
+            <div><strong>Section / Year:</strong> ${escapeHtml(seat.section || '-')} / ${escapeHtml(seat.year || '-')}</div>
+            <div><strong>Gender:</strong> ${escapeHtml(seat.gender)}</div>
+            <div><strong>Checked In:</strong> ${escapeHtml(seat.checked_in_at || 'Not yet')}</div>
+          `;
+        }
+      },
+    });
+
+    const scannersEl = document.getElementById('event-scanners-list');
+    scannersEl.innerHTML = scanners.length
+      ? scanners
+          .map(
+            (sc) => `
+            <div class="flex-between" style="padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;font-size:0.84rem;">
+              <div><strong>${escapeHtml(sc.name)}</strong> <span class="muted">(@${escapeHtml(sc.username)})</span></div>
+              <button class="btn btn-danger btn-sm" data-del-scanner="${sc.id}">Remove</button>
+            </div>`
+          )
+          .join('')
+      : '<div class="muted" style="font-size:0.82rem;">No dedicated door scanners yet. Add one above for gate volunteers.</div>';
+
+    scannersEl.querySelectorAll('[data-del-scanner]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await api(`/api/club/events/${eventId}/scanners/${btn.dataset.delScanner}`, { method: 'DELETE' });
+        showToast('Scanner removed.', 'success');
+        loadEventDashboard(eventId);
+      });
+    });
+
+    // Club Members Involved in this Event
+    const orgsEl = document.getElementById('event-organizers-list');
+    if (orgsEl) {
+      const orgs = data.organizers || [];
+      orgsEl.innerHTML = orgs.length
+        ? orgs
+            .map(
+              (o) => `
+              <div class="flex-between" style="padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;font-size:0.84rem;background:var(--bg-card);">
+                <div>
+                  <strong>${escapeHtml(o.name)}</strong> <span class="pill pill-info">${escapeHtml(o.role_in_event)}</span><br />
+                  <span class="muted" style="font-size:0.75rem;">${escapeHtml(o.roll_number || o.email)}</span>
+                </div>
+                <button class="btn btn-danger btn-sm" data-del-org="${o.id}">Remove</button>
+              </div>`
+            )
+            .join('')
+        : '<div class="muted" style="font-size:0.82rem;">No club members assigned to this event yet.</div>';
+
+      orgsEl.querySelectorAll('[data-del-org]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          await api(`/api/club/events/${eventId}/organizers/${btn.dataset.delOrg}`, { method: 'DELETE' });
+          showToast('Member removed from event team.', 'success');
+          loadEventDashboard(eventId);
+        });
+      });
+    }
+
+    const attTable = document.getElementById('dash-attendees-table');
+    attTable.innerHTML = data.tickets.length
+      ? `<table>
+          <thead>
+            <tr><th>Student</th><th>Roll No</th><th>Sec/Yr</th><th>Gender</th><th>Status</th><th>Seat</th><th>Checked In</th><th>Re-Checks</th></tr>
+          </thead>
+          <tbody>
+            ${data.tickets
+              .map(
+                (t) => `
+                <tr>
+                  <td><strong>${escapeHtml(t.attendee_name)}</strong><br /><span class="muted" style="font-size:0.76rem;">${escapeHtml(t.email)}</span></td>
+                  <td><code>${escapeHtml(t.roll_number)}</code></td>
+                  <td>${escapeHtml(t.section || '-')} / ${escapeHtml(t.year || '-')}</td>
+                  <td>${escapeHtml(t.gender)}</td>
+                  <td><span class="pill ${t.status === 'checked_in' ? 'pill-success' : t.status === 'cancelled' ? 'pill-danger' : 'pill-warning'}">${escapeHtml(t.status)}</span></td>
+                  <td><strong>${escapeHtml(t.seat_label || '—')}</strong></td>
+                  <td style="font-size:0.8rem;">${escapeHtml(t.checked_in_at || '—')}</td>
+                  <td>${t.recheck_count || 0}</td>
+                </tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>`
+      : '<div style="padding:18px;" class="muted">No bookings yet for this event.</div>';
+  }
+
+  document.getElementById('club-login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      await api('/api/auth/login', {
+        method: 'POST',
+        body: { role: 'club', email: fd.get('email'), password: fd.get('password') },
+      });
+      showToast('Signed in to Club Portal!', 'success');
+      await checkSession();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('club-register-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      const res = await api('/api/auth/club/register', {
+        method: 'POST',
+        body: Object.fromEntries(fd.entries()),
+      });
+      showToast(res.message, 'success');
+      e.target.reset();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  logoutBtn.addEventListener('click', async () => {
+    await api('/api/auth/logout', { method: 'POST' });
+    location.reload();
+  });
+
+  document.getElementById('btn-toggle-create').addEventListener('click', () => createCard.classList.toggle('hidden'));
+  document.getElementById('btn-close-create').addEventListener('click', () => createCard.classList.add('hidden'));
+
+  document.getElementById('create-event-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    fd.set('seat_overrides', JSON.stringify(createSeatOverrides));
+    const selectedOrgs = Array.from(document.querySelectorAll('.create-org-cb:checked')).map((cb) => Number(cb.value));
+    fd.set('organizer_member_ids', JSON.stringify(selectedOrgs));
+    try {
+      const res = await api('/api/club/events', { method: 'POST', body: fd });
+      showToast(res.message, 'success');
+      e.target.reset();
+      createSeatOverrides = {};
+      createCard.classList.add('hidden');
+      await loadClubEvents();
+      if (res.event?.id) await loadEventDashboard(res.event.id);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('btn-toggle-recheck').addEventListener('click', async () => {
+    if (!activeEventId || !activeEventData) return;
+    const enabled = !activeEventData.recheck_mode;
+    const label = document.getElementById('recheck-label-input').value.trim();
+    try {
+      await api(`/api/club/events/${activeEventId}`, {
+        method: 'PATCH',
+        body: { recheck_mode: enabled, recheck_window_label: label },
+      });
+      showToast(enabled ? 'Re-Check Mode Enabled!' : 'Re-Check Mode Disabled.', 'success');
+      await loadEventDashboard(activeEventId);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('create-scanner-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeEventId) return;
+    const fd = new FormData(e.target);
+    try {
+      await api(`/api/club/events/${activeEventId}/scanners`, {
+        method: 'POST',
+        body: Object.fromEntries(fd.entries()),
+      });
+      showToast('Event scanner account created!', 'success');
+      e.target.reset();
+      await loadEventDashboard(activeEventId);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('assign-event-organizer-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeEventId) return;
+    const fd = new FormData(e.target);
+    const body = Object.fromEntries(fd.entries());
+    if (!body.club_member_id) {
+      showToast('Add club members in the Club Members tab first.', 'error');
+      return;
+    }
+    try {
+      const res = await api(`/api/club/events/${activeEventId}/organizers`, {
+        method: 'POST',
+        body,
+      });
+      showToast(res.message, 'success');
+      await loadEventDashboard(activeEventId);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  // ---- Club Add Single Student & Bulk CSV Import ----
+  const bulkFileInput = document.getElementById('bulk-csv-file');
+  const bulkTextInput = document.getElementById('bulk-csv-text');
+  const bulkResultEl = document.getElementById('bulk-import-result');
+
+  bulkFileInput.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    bulkTextInput.value = text;
+    showToast(`Loaded ${file.name} into import box.`, 'info');
+  });
+
+  document.getElementById('btn-download-sample-csv').addEventListener('click', () => {
+    const sample = [
+      'Name,Roll Number,Email,Section,Year,Gender,Phone',
+      'Aarav Nair,AV.SC.U4CSE22001,aarav@amrita.edu,A,3rd Year,M,9876543210',
+      'Meera Menon,AV.SC.U4CSE22002,meera@amrita.edu,B,3rd Year,F,9876543211',
+    ].join('\r\n');
+    const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'sample-student-list.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  function renderImportResult(res) {
+    bulkResultEl.classList.remove('hidden');
+    const skippedHtml = (res.skipped || []).length
+      ? `<div style="margin-top:8px;font-size:0.82rem;color:#8c5a14;">
+           <strong>Skipped rows:</strong>
+           <ul style="margin:4px 0 0 18px;padding:0;">
+             ${res.skipped.map((s) => `<li>Row ${s.row} (${escapeHtml(s.roll_number || s.email || 'blank')}): ${escapeHtml(s.reason)}</li>`).join('')}
+           </ul>
+         </div>`
+      : '';
+    bulkResultEl.innerHTML = `
+      <div style="padding:12px 14px;border-radius:10px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);">
+        <strong>${escapeHtml(res.message)}</strong>
+        ${skippedHtml}
+      </div>
+    `;
+  }
+
+  document.getElementById('club-add-single-student-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeEventId) return;
+    const fd = new FormData(e.target);
+    const student = Object.fromEntries(fd.entries());
+    try {
+      const res = await api(`/api/club/events/${activeEventId}/students/bulk`, {
+        method: 'POST',
+        body: { students: [student], send_emails: document.getElementById('bulk-send-emails').checked },
+      });
+      showToast(res.message, res.addedCount ? 'success' : 'error');
+      renderImportResult(res);
+      if (res.addedCount) e.target.reset();
+      await loadEventDashboard(activeEventId);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('club-bulk-import-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeEventId) return;
+    const csv_text = bulkTextInput.value.trim();
+    if (!csv_text) {
+      showToast('Paste student rows or upload a CSV file first.', 'error');
+      return;
+    }
+    try {
+      const res = await api(`/api/club/events/${activeEventId}/students/bulk`, {
+        method: 'POST',
+        body: { csv_text, send_emails: document.getElementById('bulk-send-emails').checked },
+      });
+      showToast(res.message, res.addedCount ? 'success' : 'error');
+      renderImportResult(res);
+      if (res.addedCount) {
+        bulkTextInput.value = '';
+        bulkFileInput.value = '';
+      }
+      await loadEventDashboard(activeEventId);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  // ---- Club Portal Tabs, Members & Profile Forms ----
+  document.querySelectorAll('.club-tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.club-tab-btn').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.club-tab-panel').forEach((p) => p.classList.add('hidden'));
+      btn.classList.add('active');
+      document.getElementById(`club-tab-${btn.dataset.clubTab}`).classList.remove('hidden');
+    });
+  });
+
+  document.getElementById('add-club-member-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const body = Object.fromEntries(fd.entries());
+    body.can_login = e.target.querySelector('[name="can_login"]').checked;
+    try {
+      const res = await api('/api/club/members', { method: 'POST', body });
+      showToast(res.message, 'success');
+      e.target.reset();
+      await loadClubMembers();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  async function loadClubAdvisors() {
+    const { advisors } = await api('/api/club/advisors');
+    const el = document.getElementById('club-advisors-table');
+    if (!el) return;
+    if (!advisors.length) {
+      el.innerHTML = '<div style="padding:16px;" class="muted">No faculty advisors added yet. Use the form above to add one or more advisors.</div>';
+      return;
+    }
+    el.innerHTML = `
+      <table>
+        <thead>
+          <tr><th>Advisor Name</th><th>Role</th><th>Department</th><th>Email / Phone</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          ${advisors
+            .map(
+              (a) => `
+              <tr>
+                <td><strong>${escapeHtml(a.name)}</strong></td>
+                <td><span class="pill pill-info">${escapeHtml(a.designation)}</span></td>
+                <td>${escapeHtml(a.department || '—')}</td>
+                <td style="font-size:0.82rem;">${escapeHtml(a.email || '—')}<br /><span class="muted">${escapeHtml(a.phone || '')}</span></td>
+                <td><button class="btn btn-danger btn-sm" data-del-advisor="${a.id}">Remove</button></td>
+              </tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `;
+    el.querySelectorAll('[data-del-advisor]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Remove this faculty advisor?')) return;
+        await api(`/api/club/advisors/${btn.dataset.delAdvisor}`, { method: 'DELETE' });
+        showToast('Advisor removed.', 'success');
+        loadClubAdvisors();
+      });
+    });
+  }
+
+  document.getElementById('add-advisor-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      const res = await api('/api/club/advisors', {
+        method: 'POST',
+        body: Object.fromEntries(fd.entries()),
+      });
+      showToast(res.message, 'success');
+      e.target.reset();
+      await loadClubAdvisors();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('club-profile-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      const res = await api('/api/club/profile', { method: 'PUT', body: fd });
+      showToast(res.message, 'success');
+      document.getElementById('club-heading').textContent = res.club.name;
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  (async () => {
+    await loadBranding();
+    await checkSession();
+  })();
+})();

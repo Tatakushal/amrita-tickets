@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Staff &amp; Organizer Hub — Amrita Events</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark" data-brand-mark>A</span>
+        <span>
+          <span data-brand-name>Amrita Events</span>
+          <span class="brand-sub">Organizer &amp; Staff Hub</span>
+        </span>
+      </a>
+      <nav class="nav-links">
+        <a href="/" class="nav-link">&larr; Back to Events</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container" style="max-width:900px;">
+    <section class="hero" style="padding:30px 28px;">
+      <span class="hero-badge">Authorized Personnel Only</span>
+      <h1 style="font-size:1.9rem;">Staff &amp; Organizer Portals</h1>
+      <p>Select your role below to manage campus events, door check-ins, or platform administration.</p>
+    </section>
+
+    <div class="grid-events">
+      <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+        <span class="pill pill-info" style="align-self:flex-start;">Organizers</span>
+        <h3 style="margin:0;">Club Portal</h3>
+        <p class="muted" style="margin:0;font-size:0.88rem;">
+          Create events, bulk-add attendee lists, monitor live seat occupancy, manage gate scanner accounts, and export CSV reports.
+        </p>
+        <div style="margin-top:auto;padding-top:12px;">
+          <a href="/club.html" class="btn btn-primary" style="width:100%;">Open Club Portal &rarr;</a>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+        <span class="pill pill-success" style="align-self:flex-start;">Gate Volunteers</span>
+        <h3 style="margin:0;">Door QR Scanner</h3>
+        <p class="muted" style="margin:0;font-size:0.88rem;">
+          Event-scoped camera scanner for checking in students, auto-assigning auditorium seats, and running post-break re-checks.
+        </p>
+        <div style="margin-top:auto;padding-top:12px;">
+          <a href="/scanner.html" class="btn btn-primary" style="width:100%;">Open Door Scanner &rarr;</a>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+        <span class="pill pill-primary" style="align-self:flex-start;">Governance</span>
+        <h3 style="margin:0;">Student Council Portal</h3>
+        <p class="muted" style="margin:0;font-size:0.88rem;">
+          Campus-wide event oversight, clubs &amp; advisors directory, attendance CSV reports, and Student Council member logins.
+        </p>
+        <div style="margin-top:auto;padding-top:12px;">
+          <a href="/council.html" class="btn btn-primary" style="width:100%;">Open Student Council &rarr;</a>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+        <span class="pill pill-warning" style="align-self:flex-start;">Campus Admin</span>
+        <h3 style="margin:0;">Super Admin Console</h3>
+        <p class="muted" style="margin:0;font-size:0.88rem;">
+          Manage venues &amp; seat zones, approve clubs, log into any club portal, moderate events, and configure college branding &amp; rules.
+        </p>
+        <div style="margin-top:auto;padding-top:12px;">
+          <a href="/admin.html" class="btn btn-primary" style="width:100%;">Open Super Admin &rarr;</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script>window.App.loadBranding();</script>
+</body>
+</html>

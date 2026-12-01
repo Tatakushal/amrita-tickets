@@ -1,0 +1,232 @@
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const db = require('../db/database');
+const { requireAuth } = require('../middleware/auth');
+
+const router = express.Router();
+
+// Accessible by Student Council members AND Super Admin
+router.use(requireAuth(['council', 'super_admin']));
+
+/**
+ * GET /api/council/overview
+ * Campus-wide summary across all clubs and events for the Student Council.
+ */
+router.get('/overview', (req, res) => {
+  const totals = {
+    clubs: db.get('SELECT COUNT(*) AS cnt FROM clubs WHERE approved = 1')?.cnt || 0,
+    events_published: db.get(`SELECT COUNT(*) AS cnt FROM events WHERE status = 'published'`)?.cnt || 0,
+    events_pending: db.get(`SELECT COUNT(*) AS cnt FROM events WHERE status = 'pending'`)?.cnt || 0,
+    tickets_booked: db.get(`SELECT COUNT(*) AS cnt FROM tickets WHERE status != 'cancelled'`)?.cnt || 0,
+    tickets_checked_in: db.get(`SELECT COUNT(*) AS cnt FROM tickets WHERE status = 'checked_in'`)?.cnt || 0,
+    council_members: db.get('SELECT COUNT(*) AS cnt FROM council_members')?.cnt || 0,
+  };
+
+  const canApproveEvents = req.auth.role === 'super_admin' || Boolean(req.auth.is_head);
+
+  const events = db.all(
+    `SELECT e.*, c.name AS club_name, v.name AS venue_name,
+       (SELECT COUNT(*) FROM tickets t WHERE t.event_id = e.id AND t.status != 'cancelled') AS booked_count,
+       (SELECT COUNT(*) FROM tickets t WHERE t.event_id = e.id AND t.status = 'checked_in') AS checked_in_count
+     FROM events e
+     JOIN clubs c ON c.id = e.club_id
+     JOIN venues v ON v.id = e.venue_id
+     ORDER BY e.event_date DESC, e.start_time DESC`
+  );
+
+  const clubs = db.all(
+    `SELECT c.id, c.name, c.category, c.contact_email, c.approved, c.department, c.meeting_venue,
+       (SELECT COUNT(*) FROM club_members m WHERE m.club_id = c.id) AS member_count,
+       (SELECT COUNT(*) FROM club_advisors a WHERE a.club_id = c.id) AS advisor_count,
+       (SELECT COUNT(*) FROM events e WHERE e.club_id = c.id) AS event_count
+     FROM clubs c
+     ORDER BY c.name ASC`
+  );
+
+  res.json({ totals, events, clubs, canApproveEvents });
+});
+
+/**
+ * GET /api/council/members
+ */
+router.get('/members', (_req, res) => {
+  const members = db.all(
+    `SELECT id, name, roll_number, email, phone, position, department, year, can_login, is_head, created_at
+     FROM council_members
+     ORDER BY is_head DESC, can_login DESC, id ASC`
+  );
+  res.json({ members });
+});
+
+/**
+ * POST /api/council/members
+ * Add a Student Council office bearer (or Student Council Head) with optional portal login.
+ */
+router.post('/members', (req, res) => {
+  const {
+    name,
+    roll_number = '',
+    email,
+    phone = '',
+    position = 'Council Member',
+    department = '',
+    year = '',
+    can_login = true,
+    is_head = false,
+    password = '',
+  } = req.body || {};
+
+  if (!name || !email) {
+    return res.status(400).json({ error: 'Name and email are required.' });
+  }
+
+  const grantLogin = can_login === true || can_login === 'true' || can_login === '1' || can_login === 1;
+  const headFlag = is_head === true || is_head === 'true' || is_head === '1' || is_head === 1;
+  if (grantLogin && String(password).length < 6) {
+    return res.status(400).json({ error: 'Password must be at least 6 characters when granting login.' });
+  }
+
+  const cleanEmail = String(email).trim().toLowerCase();
+  const existing = db.get('SELECT id FROM council_members WHERE LOWER(email) = LOWER(?)', [cleanEmail]);
+  if (existing) {
+    return res.status(409).json({ error: `A council member with email "${cleanEmail}" already exists.` });
+  }
+
+  const hash = grantLogin ? bcrypt.hashSync(String(password), 10) : null;
+  const result = db.run(
+    `INSERT INTO council_members
+      (name, roll_number, email, phone, position, department, year, can_login, is_head, password_hash)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      String(name).trim(),
+      String(roll_number).trim().toUpperCase(),
+      cleanEmail,
+      String(phone).trim(),
+      String(position || (headFlag ? 'Student Council Head' : 'Council Member')).trim(),
+      String(department).trim(),
+      String(year).trim(),
+      grantLogin ? 1 : 0,
+      headFlag ? 1 : 0,
+      hash,
+    ]
+  );
+
+  res.status(201).json({
+    id: result.lastInsertRowid,
+    message: `Added ${String(name).trim()}${headFlag ? ' as Student Council Head (Event Approval enabled)' : ' to Student Council'}.`,
+  });
+});
+
+/**
+ * PATCH /api/council/members/:id
+ */
+router.patch('/members/:id', (req, res) => {
+  const member = db.get('SELECT * FROM council_members WHERE id = ?', [Number(req.params.id)]);
+  if (!member) return res.status(404).json({ error: 'Council member not found.' });
+
+  const { can_login, is_head, password, position } = req.body || {};
+  let nextCanLogin = can_login !== undefined ? (can_login ? 1 : 0) : member.can_login;
+  const nextIsHead = is_head !== undefined ? (is_head ? 1 : 0) : member.is_head;
+  let nextHash = member.password_hash;
+
+  if (password) {
+    if (String(password).length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+    }
+    nextHash = bcrypt.hashSync(String(password), 10);
+    nextCanLogin = 1;
+  }
+
+  if (nextCanLogin === 1 && !nextHash) {
+    return res.status(400).json({ error: 'Set a password (min 6 chars) to enable login.' });
+  }
+
+  db.run(
+    `UPDATE council_members SET can_login = ?, is_head = ?, password_hash = ?, position = ? WHERE id = ?`,
+    [nextCanLogin, nextIsHead, nextHash, position !== undefined ? String(position).trim() : member.position, member.id]
+  );
+  res.json({ ok: true, message: 'Council member updated.' });
+});
+
+/**
+ * DELETE /api/council/members/:id
+ */
+router.delete('/members/:id', (req, res) => {
+  db.run('DELETE FROM council_members WHERE id = ?', [Number(req.params.id)]);
+  res.json({ ok: true });
+});
+
+/**
+ * PATCH /api/council/events/:id
+ * Allows Student Council to approve/publish pending events, toggle re-check mode,
+ * or cancel an event across campus.
+ */
+router.patch('/events/:id', (req, res) => {
+  const eventId = Number(req.params.id);
+  const event = db.get('SELECT * FROM events WHERE id = ?', [eventId]);
+  if (!event) return res.status(404).json({ error: 'Event not found.' });
+
+  const { status, recheck_mode, review_note } = req.body || {};
+  const canApprove = req.auth.role === 'super_admin' || Boolean(req.auth.is_head);
+
+  if (status !== undefined && status !== event.status && !canApprove) {
+    return res.status(403).json({
+      error: 'Only the Student Council Head (Faculty Head) or Super Admin can approve or reject events.',
+    });
+  }
+
+  const nextStatus = ['draft', 'pending', 'published', 'cancelled'].includes(status) ? status : event.status;
+  const nextRecheck = recheck_mode !== undefined ? (recheck_mode ? 1 : 0) : event.recheck_mode;
+  const nextNote = review_note !== undefined ? String(review_note).trim() : event.review_note || '';
+  const reviewer = status && status !== event.status ? `${req.auth.name} (${req.auth.position || req.auth.role})` : event.reviewed_by || '';
+
+  db.run(
+    `UPDATE events
+     SET status = ?, recheck_mode = ?, review_note = ?, reviewed_by = ?, updated_at = datetime('now')
+     WHERE id = ?`,
+    [nextStatus, nextRecheck, nextNote, reviewer, eventId]
+  );
+
+  const io = req.app.get('io');
+  if (io) {
+    io.to(`event:${eventId}`).emit('event:updated', { eventId, type: 'council_update' });
+    io.emit('events:changed', { eventId, status: nextStatus });
+  }
+  res.json({ ok: true, status: nextStatus, recheck_mode: Boolean(nextRecheck), reviewed_by: reviewer });
+});
+
+/**
+ * GET /api/council/events/:id/export.csv
+ * Allows Student Council to export campus event attendance sheets.
+ */
+router.get('/events/:id/export.csv', (req, res) => {
+  const event = db.get('SELECT * FROM events WHERE id = ?', [Number(req.params.id)]);
+  if (!event) return res.status(404).json({ error: 'Event not found.' });
+
+  const rows = db.all(
+    `SELECT t.id, u.name, t.roll_number, u.section, u.year, t.gender, t.email, u.phone,
+            t.status, COALESCE(t.seat_label, '') AS seat_label, t.booked_at, COALESCE(t.checked_in_at, '') AS checked_in_at
+     FROM tickets t
+     JOIN users u ON u.id = t.user_id
+     WHERE t.event_id = ?
+     ORDER BY t.status ASC, t.seat_label ASC`,
+    [event.id]
+  );
+
+  const escapeCsv = (v) => (/[",\n\r]/.test(String(v ?? '')) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ''));
+  const lines = ['Ticket ID,Name,Roll Number,Section,Year,Gender,Email,Phone,Status,Seat,Booked At,Checked In At'];
+  for (const r of rows) {
+    lines.push(
+      [r.id, r.name, r.roll_number, r.section, r.year, r.gender, r.email, r.phone, r.status, r.seat_label, r.booked_at, r.checked_in_at]
+        .map(escapeCsv)
+        .join(',')
+    );
+  }
+
+  const slug = event.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${slug}-council-report.csv"`);
+  res.send(lines.join('\r\n'));
+});
+
+module.exports = router;

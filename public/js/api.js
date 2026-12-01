@@ -1,0 +1,261 @@
+/**
+ * Shared frontend API wrapper, theme loader, and UI helpers.
+ */
+window.App = (() => {
+  let cachedConfig = null;
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showToast(message, type = 'info') {
+    let container = document.getElementById('toast-container');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'toast-container';
+      container.setAttribute('role', 'status');
+      container.setAttribute('aria-live', 'polite');
+      document.body.appendChild(container);
+    }
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    el.textContent = message;
+    container.appendChild(el);
+    setTimeout(() => el.remove(), 4200);
+  }
+
+  /**
+   * Injects global WCAG accessibility enhancements on every page:
+   *  - Skip-to-main-content keyboard link
+   *  - Escape key handler for open modals
+   *  - Floating Accessibility Toolbar (High Contrast, Text Size A-/A/A+, Reduce Motion)
+   */
+  function initAccessibility() {
+    if (document.getElementById('a11y-fab')) return;
+
+    // 1. Skip link
+    const main = document.querySelector('main');
+    if (main) {
+      if (!main.id) main.id = 'main-content';
+      const skip = document.createElement('a');
+      skip.href = `#${main.id}`;
+      skip.className = 'skip-link';
+      skip.textContent = 'Skip to main content';
+      document.body.prepend(skip);
+    }
+
+    // 2. Escape key closes any open modal
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
+        const panel = document.getElementById('a11y-panel');
+        if (panel) panel.classList.add('hidden');
+      }
+    });
+
+    // 3. Apply persisted accessibility preferences
+    const prefs = {
+      contrast: localStorage.getItem('a11y_contrast') || 'normal',
+      motion: localStorage.getItem('a11y_motion') || 'normal',
+      scale: parseFloat(localStorage.getItem('a11y_scale') || '1'),
+    };
+
+    const applyPrefs = () => {
+      document.documentElement.dataset.contrast = prefs.contrast === 'high' ? 'high' : '';
+      document.documentElement.dataset.reduceMotion = prefs.motion === 'reduce' ? 'true' : '';
+      document.documentElement.style.fontSize = `${Math.round(prefs.scale * 16)}px`;
+    };
+    applyPrefs();
+
+    // 4. Separate Accessibility button mounted cleanly in the navbar (never overlaps cards)
+    const fab = document.createElement('button');
+    fab.id = 'a11y-fab';
+    fab.type = 'button';
+    fab.className = 'a11y-nav-btn';
+    fab.setAttribute('aria-label', 'Accessibility options');
+    fab.setAttribute('aria-expanded', 'false');
+    fab.title = 'Accessibility Settings (Text Size, High Contrast, Reduce Motion)';
+    fab.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M5 9.5h14"/><path d="M12 9.5v5.5"/><path d="M9 21l3-6 3 6"/></svg><span>Accessibility</span>`;
+
+    const panel = document.createElement('div');
+    panel.id = 'a11y-panel';
+    panel.className = 'a11y-panel hidden';
+    panel.setAttribute('role', 'region');
+    panel.setAttribute('aria-label', 'Accessibility controls');
+    panel.innerHTML = `
+      <h4>Accessibility</h4>
+      <div class="a11y-row">
+        <span>Text Size</span>
+        <div class="flex-gap" style="gap:6px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="a11y-dec" aria-label="Decrease text size">A-</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="a11y-reset" aria-label="Reset text size">A</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="a11y-inc" aria-label="Increase text size">A+</button>
+        </div>
+      </div>
+      <div class="a11y-row">
+        <span>High Contrast</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="a11y-contrast">${prefs.contrast === 'high' ? 'ON' : 'OFF'}</button>
+      </div>
+      <div class="a11y-row">
+        <span>Reduce Motion</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="a11y-motion">${prefs.motion === 'reduce' ? 'ON' : 'OFF'}</button>
+      </div>
+    `;
+
+    fab.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isHidden = panel.classList.toggle('hidden');
+      fab.setAttribute('aria-expanded', String(!isHidden));
+    });
+
+    panel.addEventListener('click', (e) => e.stopPropagation());
+
+    // Close accessibility panel when clicking/tapping anywhere outside it
+    document.addEventListener('click', (e) => {
+      if (!panel.classList.contains('hidden') && !panel.contains(e.target) && !fab.contains(e.target)) {
+        panel.classList.add('hidden');
+        fab.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    panel.querySelector('#a11y-dec').addEventListener('click', () => {
+      prefs.scale = Math.max(0.85, Number((prefs.scale - 0.1).toFixed(2)));
+      localStorage.setItem('a11y_scale', String(prefs.scale));
+      applyPrefs();
+    });
+    panel.querySelector('#a11y-reset').addEventListener('click', () => {
+      prefs.scale = 1;
+      localStorage.setItem('a11y_scale', '1');
+      applyPrefs();
+    });
+    panel.querySelector('#a11y-inc').addEventListener('click', () => {
+      prefs.scale = Math.min(1.35, Number((prefs.scale + 0.1).toFixed(2)));
+      localStorage.setItem('a11y_scale', String(prefs.scale));
+      applyPrefs();
+    });
+    panel.querySelector('#a11y-contrast').addEventListener('click', (e) => {
+      prefs.contrast = prefs.contrast === 'high' ? 'normal' : 'high';
+      localStorage.setItem('a11y_contrast', prefs.contrast);
+      e.target.textContent = prefs.contrast === 'high' ? 'ON' : 'OFF';
+      applyPrefs();
+    });
+    panel.querySelector('#a11y-motion').addEventListener('click', (e) => {
+      prefs.motion = prefs.motion === 'reduce' ? 'normal' : 'reduce';
+      localStorage.setItem('a11y_motion', prefs.motion);
+      e.target.textContent = prefs.motion === 'reduce' ? 'ON' : 'OFF';
+      applyPrefs();
+    });
+
+    const navLinks = document.querySelector('.nav-links');
+    if (navLinks) {
+      const wrap = document.createElement('div');
+      wrap.className = 'a11y-wrap';
+      wrap.appendChild(fab);
+      wrap.appendChild(panel);
+      navLinks.appendChild(wrap);
+    } else {
+      document.body.appendChild(fab);
+      document.body.appendChild(panel);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initAccessibility);
+  } else {
+    initAccessibility();
+  }
+
+  async function api(url, options = {}) {
+    const opts = {
+      credentials: 'include',
+      headers: {},
+      ...options,
+    };
+
+    if (opts.body && !(opts.body instanceof FormData) && typeof opts.body === 'object') {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(opts.body);
+    }
+
+    const res = await fetch(url, opts);
+    const contentType = res.headers.get('content-type') || '';
+    const data = contentType.includes('application/json') ? await res.json() : await res.text();
+
+    if (!res.ok) {
+      const msg = typeof data === 'object' && data?.error ? data.error : `Request failed (${res.status})`;
+      const err = new Error(msg);
+      err.status = res.status;
+      err.data = data;
+      throw err;
+    }
+    return data;
+  }
+
+  /**
+   * Loads live college branding & theme colors from /api/public/config
+   * and applies them to CSS variables and navbar elements.
+   */
+  async function loadBranding() {
+    try {
+      cachedConfig = await api('/api/public/config');
+      const root = document.documentElement;
+      if (cachedConfig.theme_primary) root.style.setProperty('--primary', cachedConfig.theme_primary);
+      if (cachedConfig.theme_accent) root.style.setProperty('--accent', cachedConfig.theme_accent);
+      if (cachedConfig.theme_bg) root.style.setProperty('--bg', cachedConfig.theme_bg);
+
+      document.querySelectorAll('[data-brand-name]').forEach((el) => {
+        el.textContent = cachedConfig.college_short_name || 'Amrita Events';
+      });
+      document.querySelectorAll('[data-college-name]').forEach((el) => {
+        el.textContent = cachedConfig.college_name || 'Amrita Vishwa Vidyapeetham';
+      });
+      if (cachedConfig.college_logo_url) {
+        document.querySelectorAll('[data-brand-mark]').forEach((el) => {
+          el.innerHTML = `<img src="${escapeHtml(cachedConfig.college_logo_url)}" alt="Logo" />`;
+        });
+      }
+      return cachedConfig;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function formatDate(dateStr) {
+    if (!dateStr) return '';
+    const d = new Date(`${dateStr}T00:00:00`);
+    if (isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function policyLabel(policy) {
+    if (policy === 'gender_split_lr') return 'Gender-Split Seating (M/F)';
+    if (policy === 'venue_zones') return 'Custom Venue Zones';
+    return 'Open / Mixed Seating';
+  }
+
+  return {
+    api,
+    escapeHtml,
+    showToast,
+    loadBranding,
+    formatDate,
+    policyLabel,
+    getConfig: () => cachedConfig,
+  };
+})();
+
+// Global convenience aliases used across portal scripts
+window.apiRequest = window.App.api;
+window.escapeHtml = window.App.escapeHtml;
+window.showToast = window.App.showToast;
+window.loadBranding = window.App.loadBranding;
+
+document.addEventListener('DOMContentLoaded', () => {
+  window.App.loadBranding();
+});
