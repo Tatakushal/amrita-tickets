@@ -630,7 +630,7 @@ router.get('/events/:id/dashboard', (req, res) => {
     `SELECT
        es.id, es.row_label, es.seat_number, es.label, es.zone, es.status,
        t.id AS ticket_id, t.qr_token, t.roll_number, t.email, t.gender, t.checked_in_at, t.group_code,
-       u.name AS attendee_name, u.section, u.year, u.phone
+       u.name AS attendee_name, u.department, u.section, u.year, u.phone
      FROM event_seats es
      LEFT JOIN tickets t ON t.assigned_seat_id = es.id AND t.status != 'cancelled'
      LEFT JOIN users u ON u.id = t.user_id
@@ -641,7 +641,7 @@ router.get('/events/:id/dashboard', (req, res) => {
 
   const tickets = db.all(
     `SELECT
-       t.*, u.name AS attendee_name, u.section, u.year, u.phone,
+       t.*, u.name AS attendee_name, u.department, u.section, u.year, u.phone,
        (SELECT COUNT(*) FROM recheck_logs rl WHERE rl.ticket_id = t.id) AS recheck_count
      FROM tickets t
      JOIN users u ON u.id = t.user_id
@@ -1006,6 +1006,7 @@ router.get('/events/:id/export.csv', (req, res) => {
        t.id AS ticket_id,
        u.name AS attendee_name,
        t.roll_number,
+       u.department,
        u.section,
        u.year,
        t.gender,
@@ -1028,6 +1029,7 @@ router.get('/events/:id/export.csv', (req, res) => {
     'Ticket ID',
     'Name',
     'Roll Number',
+    'Domain/Branch',
     'Section',
     'Year',
     'Gender',
@@ -1053,6 +1055,7 @@ router.get('/events/:id/export.csv', (req, res) => {
         r.ticket_id,
         r.attendee_name,
         r.roll_number,
+        r.department,
         r.section,
         r.year,
         r.gender,

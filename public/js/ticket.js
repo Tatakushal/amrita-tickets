@@ -75,7 +75,7 @@
 
       <div style="background:var(--bg-elevated);border-radius:12px;padding:14px;font-size:0.86rem;margin-bottom:16px;">
         <div><strong>Attendee:</strong> ${escapeHtml(ticket.student_name)}</div>
-        <div><strong>Roll Number:</strong> ${escapeHtml(ticket.roll_number)} &bull; <strong>Section:</strong> ${escapeHtml(ticket.section || '-')} &bull; <strong>Year:</strong> ${escapeHtml(ticket.year || '-')}</div>
+        <div><strong>Roll Number:</strong> ${escapeHtml(ticket.roll_number)} &bull; <strong>Domain:</strong> ${escapeHtml(ticket.department || '-')} &bull; <strong>Section:</strong> ${escapeHtml(ticket.section || '-')} &bull; <strong>Year:</strong> ${escapeHtml(ticket.year || '-')}</div>
         <div><strong>Email:</strong> ${escapeHtml(ticket.email)}</div>
         ${ticket.group_code ? `<div><strong>Group Code:</strong> <span class="pill pill-info">${escapeHtml(ticket.group_code)}</span></div>` : ''}
       </div>

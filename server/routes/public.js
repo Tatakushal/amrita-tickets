@@ -143,6 +143,7 @@ router.get('/tickets/:token', async (req, res) => {
     `SELECT
        t.*,
        u.name AS student_name,
+       u.department,
        u.section,
        u.year,
        u.phone,

@@ -14,6 +14,7 @@ function validateStudentEntry(entry, settings) {
   const name = String(entry.name || '').trim();
   const roll_number = String(entry.roll_number || '').trim().toUpperCase();
   const email = String(entry.email || '').trim().toLowerCase();
+  const department = String(entry.department || '').trim().toUpperCase();
   const section = String(entry.section || '').trim().toUpperCase();
   const year = String(entry.year || '').trim();
   const phone = String(entry.phone || '').trim();
@@ -47,7 +48,7 @@ function validateStudentEntry(entry, settings) {
   }
 
   return {
-    data: { name, roll_number, email, section, year, phone, gender },
+    data: { name, roll_number, email, department, section, year, phone, gender },
   };
 }
 
@@ -171,14 +172,14 @@ router.post('/book', async (req, res) => {
             throw err;
           }
           tx.run(
-            `UPDATE users SET name = ?, section = ?, year = ?, gender = ?, phone = ? WHERE id = ?`,
-            [stu.name, stu.section, stu.year, stu.gender, stu.phone, user.id]
+            `UPDATE users SET name = ?, department = ?, section = ?, year = ?, gender = ?, phone = ? WHERE id = ?`,
+            [stu.name, stu.department, stu.section, stu.year, stu.gender, stu.phone, user.id]
           );
         } else {
           const uRes = tx.run(
-            `INSERT INTO users (name, roll_number, section, year, gender, email, phone)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            [stu.name, stu.roll_number, stu.section, stu.year, stu.gender, stu.email, stu.phone]
+            `INSERT INTO users (name, roll_number, department, section, year, gender, email, phone)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [stu.name, stu.roll_number, stu.department, stu.section, stu.year, stu.gender, stu.email, stu.phone]
           );
           user = { id: uRes.lastInsertRowid, ...stu };
         }

@@ -53,6 +53,106 @@ function persist() {
 }
 
 /**
+ * Applies schema & safe incremental column migrations to the currently loaded sqlDb.
+ */
+function applySchemaAndMigrations() {
+  const schemaPath = path.join(__dirname, 'schema.sql');
+  const schemaSql = fs.readFileSync(schemaPath, 'utf8');
+  sqlDb.exec(schemaSql);
+
+  const clubCols = all('PRAGMA table_info(clubs)').map((c) => c.name);
+  const extraClubCols = [
+    ['tagline', "TEXT DEFAULT ''"],
+    ['logo_url', "TEXT DEFAULT ''"],
+    ['faculty_advisor', "TEXT DEFAULT ''"],
+    ['advisor_email', "TEXT DEFAULT ''"],
+    ['department', "TEXT DEFAULT ''"],
+    ['contact_phone', "TEXT DEFAULT ''"],
+    ['meeting_venue', "TEXT DEFAULT ''"],
+    ['founded_year', "TEXT DEFAULT ''"],
+    ['instagram_url', "TEXT DEFAULT ''"],
+    ['website_url', "TEXT DEFAULT ''"],
+  ];
+  for (const [col, def] of extraClubCols) {
+    if (!clubCols.includes(col)) {
+      sqlDb.run(`ALTER TABLE clubs ADD COLUMN ${col} ${def}`);
+      dirty = true;
+    }
+  }
+
+  const councilCols = all('PRAGMA table_info(council_members)').map((c) => c.name);
+  if (!councilCols.includes('is_head')) {
+    sqlDb.run('ALTER TABLE council_members ADD COLUMN is_head INTEGER NOT NULL DEFAULT 0');
+    dirty = true;
+  }
+
+  const eventCols = all('PRAGMA table_info(events)').map((c) => c.name);
+  if (!eventCols.includes('review_note')) {
+    sqlDb.run("ALTER TABLE events ADD COLUMN review_note TEXT DEFAULT ''");
+    dirty = true;
+  }
+  if (!eventCols.includes('reviewed_by')) {
+    sqlDb.run("ALTER TABLE events ADD COLUMN reviewed_by TEXT DEFAULT ''");
+    dirty = true;
+  }
+
+  const userCols = all('PRAGMA table_info(users)').map((c) => c.name);
+  if (!userCols.includes('department')) {
+    sqlDb.run("ALTER TABLE users ADD COLUMN department TEXT NOT NULL DEFAULT ''");
+    dirty = true;
+  }
+
+  const seatsMeta = get("SELECT sql FROM sqlite_master WHERE type='table' AND name='seats'");
+  if (seatsMeta?.sql && !seatsMeta.sql.includes("'faculty'")) {
+    sqlDb.exec(`
+      PRAGMA foreign_keys = OFF;
+      CREATE TABLE seats_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        venue_id INTEGER NOT NULL,
+        row_label TEXT NOT NULL,
+        seat_number INTEGER NOT NULL,
+        label TEXT NOT NULL,
+        zone TEXT NOT NULL DEFAULT 'general' CHECK (zone IN ('general', 'male', 'female', 'vip', 'faculty')),
+        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled')),
+        FOREIGN KEY (venue_id) REFERENCES venues(id) ON DELETE CASCADE,
+        UNIQUE (venue_id, label)
+      );
+      INSERT INTO seats_new SELECT * FROM seats;
+      DROP TABLE seats;
+      ALTER TABLE seats_new RENAME TO seats;
+      CREATE INDEX IF NOT EXISTS idx_seats_venue ON seats(venue_id);
+
+      CREATE TABLE event_seats_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id INTEGER NOT NULL,
+        seat_id INTEGER NOT NULL,
+        row_label TEXT NOT NULL,
+        seat_number INTEGER NOT NULL,
+        label TEXT NOT NULL,
+        zone TEXT NOT NULL DEFAULT 'general' CHECK (zone IN ('general', 'male', 'female', 'vip', 'faculty')),
+        status TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'booked', 'checked_in', 'disabled')),
+        FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+        FOREIGN KEY (seat_id) REFERENCES seats(id) ON DELETE CASCADE,
+        UNIQUE (event_id, seat_id)
+      );
+      INSERT INTO event_seats_new SELECT * FROM event_seats;
+      DROP TABLE event_seats;
+      ALTER TABLE event_seats_new RENAME TO event_seats;
+      CREATE INDEX IF NOT EXISTS idx_event_seats_event_status ON event_seats(event_id, status);
+      PRAGMA foreign_keys = ON;
+    `);
+    dirty = true;
+  }
+
+  for (const [key, val] of Object.entries(config.defaults)) {
+    sqlDb.run(
+      `INSERT OR IGNORE INTO platform_settings (key, value) VALUES (?, ?)`,
+      [key, String(val)]
+    );
+  }
+}
+
+/**
  * Pulls the latest shared SQLite database from private Vercel Blob before
  * handling a serverless API request so all Vercel containers share 1 state.
  */
@@ -69,6 +169,7 @@ async function syncFromBlob() {
         }
         sqlDb = new SQLModule.Database(buf);
         dirty = false;
+        applySchemaAndMigrations();
       }
     }
   } catch (err) {
@@ -217,98 +318,12 @@ async function initDatabase() {
     }
   }
 
-  const schemaPath = path.join(__dirname, 'schema.sql');
-  const schemaSql = fs.readFileSync(schemaPath, 'utf8');
-  sqlDb.exec(schemaSql);
-
-  // Safe incremental column migrations for existing SQLite databases
-  const clubCols = all('PRAGMA table_info(clubs)').map((c) => c.name);
-  const extraClubCols = [
-    ['tagline', "TEXT DEFAULT ''"],
-    ['logo_url', "TEXT DEFAULT ''"],
-    ['faculty_advisor', "TEXT DEFAULT ''"],
-    ['advisor_email', "TEXT DEFAULT ''"],
-    ['department', "TEXT DEFAULT ''"],
-    ['contact_phone', "TEXT DEFAULT ''"],
-    ['meeting_venue', "TEXT DEFAULT ''"],
-    ['founded_year', "TEXT DEFAULT ''"],
-    ['instagram_url', "TEXT DEFAULT ''"],
-    ['website_url', "TEXT DEFAULT ''"],
-  ];
-  for (const [col, def] of extraClubCols) {
-    if (!clubCols.includes(col)) {
-      sqlDb.run(`ALTER TABLE clubs ADD COLUMN ${col} ${def}`);
-    }
-  }
-
-  // Safe incremental migrations for council_members (is_head) and events (review_note, reviewed_by)
-  const councilCols = all('PRAGMA table_info(council_members)').map((c) => c.name);
-  if (!councilCols.includes('is_head')) {
-    sqlDb.run('ALTER TABLE council_members ADD COLUMN is_head INTEGER NOT NULL DEFAULT 0');
-  }
-  const eventCols = all('PRAGMA table_info(events)').map((c) => c.name);
-  if (!eventCols.includes('review_note')) {
-    sqlDb.run("ALTER TABLE events ADD COLUMN review_note TEXT DEFAULT ''");
-  }
-  if (!eventCols.includes('reviewed_by')) {
-    sqlDb.run("ALTER TABLE events ADD COLUMN reviewed_by TEXT DEFAULT ''");
-  }
-
-  // Migrate seats & event_seats CHECK constraint to allow 'faculty' zone on existing DBs
-  const seatsMeta = get("SELECT sql FROM sqlite_master WHERE type='table' AND name='seats'");
-  if (seatsMeta?.sql && !seatsMeta.sql.includes("'faculty'")) {
-    sqlDb.exec(`
-      PRAGMA foreign_keys = OFF;
-      CREATE TABLE seats_new (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        venue_id INTEGER NOT NULL,
-        row_label TEXT NOT NULL,
-        seat_number INTEGER NOT NULL,
-        label TEXT NOT NULL,
-        zone TEXT NOT NULL DEFAULT 'general' CHECK (zone IN ('general', 'male', 'female', 'vip', 'faculty')),
-        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled')),
-        FOREIGN KEY (venue_id) REFERENCES venues(id) ON DELETE CASCADE,
-        UNIQUE (venue_id, label)
-      );
-      INSERT INTO seats_new SELECT * FROM seats;
-      DROP TABLE seats;
-      ALTER TABLE seats_new RENAME TO seats;
-      CREATE INDEX IF NOT EXISTS idx_seats_venue ON seats(venue_id);
-
-      CREATE TABLE event_seats_new (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        event_id INTEGER NOT NULL,
-        seat_id INTEGER NOT NULL,
-        row_label TEXT NOT NULL,
-        seat_number INTEGER NOT NULL,
-        label TEXT NOT NULL,
-        zone TEXT NOT NULL DEFAULT 'general' CHECK (zone IN ('general', 'male', 'female', 'vip', 'faculty')),
-        status TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'booked', 'checked_in', 'disabled')),
-        FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
-        FOREIGN KEY (seat_id) REFERENCES seats(id) ON DELETE CASCADE,
-        UNIQUE (event_id, seat_id)
-      );
-      INSERT INTO event_seats_new SELECT * FROM event_seats;
-      DROP TABLE event_seats;
-      ALTER TABLE event_seats_new RENAME TO event_seats;
-      CREATE INDEX IF NOT EXISTS idx_event_seats_event_status ON event_seats(event_id, status);
-      PRAGMA foreign_keys = ON;
-    `);
-  }
-
-  // Seed default platform settings if missing
-  for (const [key, val] of Object.entries(config.defaults)) {
-    sqlDb.run(
-      `INSERT OR IGNORE INTO platform_settings (key, value) VALUES (?, ?)`,
-      [key, String(val)]
-    );
-  }
+  applySchemaAndMigrations();
 
   // Upgrade old dark theme defaults to Warm Ivory & Amrita Crimson if unchanged
   sqlDb.run(`UPDATE platform_settings SET value = '#faf7f2' WHERE key = 'theme_bg' AND value = '#0b0f19'`);
   sqlDb.run(`UPDATE platform_settings SET value = '#a4123f' WHERE key = 'theme_primary' AND value = '#e11d48'`);
   sqlDb.run(`UPDATE platform_settings SET value = '#d98a18' WHERE key = 'theme_accent' AND value = '#f59e0b'`);
-  // Enable Student Council Head event approval by default
   sqlDb.run(`UPDATE platform_settings SET value = 'true' WHERE key = 'require_event_approval' AND value = 'false'`);
 
   persist();

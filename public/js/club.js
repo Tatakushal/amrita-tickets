@@ -431,7 +431,7 @@
             <div style="font-size:1.1rem;font-weight:800;margin-bottom:6px;">Seat ${escapeHtml(seat.label)}</div>
             <div><strong>Attendee:</strong> ${escapeHtml(seat.attendee_name)}</div>
             <div><strong>Roll No:</strong> ${escapeHtml(seat.roll_number)}</div>
-            <div><strong>Section / Year:</strong> ${escapeHtml(seat.section || '-')} / ${escapeHtml(seat.year || '-')}</div>
+            <div><strong>Domain / Sec / Year:</strong> ${escapeHtml(seat.department || '-')} / ${escapeHtml(seat.section || '-')} / ${escapeHtml(seat.year || '-')}</div>
             <div><strong>Gender:</strong> ${escapeHtml(seat.gender)}</div>
             <div><strong>Checked In:</strong> ${escapeHtml(seat.checked_in_at || 'Not yet')}</div>
           `;
@@ -492,7 +492,7 @@
     attTable.innerHTML = data.tickets.length
       ? `<table>
           <thead>
-            <tr><th>Student</th><th>Roll No</th><th>Sec/Yr</th><th>Gender</th><th>Status</th><th>Seat</th><th>Checked In</th><th>Re-Checks</th></tr>
+            <tr><th>Student</th><th>Roll No</th><th>Domain / Sec / Yr</th><th>Gender</th><th>Status</th><th>Seat</th><th>Checked In</th><th>Re-Checks</th></tr>
           </thead>
           <tbody>
             ${data.tickets
@@ -501,7 +501,7 @@
                 <tr>
                   <td><strong>${escapeHtml(t.attendee_name)}</strong><br /><span class="muted" style="font-size:0.76rem;">${escapeHtml(t.email)}</span></td>
                   <td><code>${escapeHtml(t.roll_number)}</code></td>
-                  <td>${escapeHtml(t.section || '-')} / ${escapeHtml(t.year || '-')}</td>
+                  <td>${escapeHtml(t.department || '-')} / ${escapeHtml(t.section || '-')} / ${escapeHtml(t.year || '-')}</td>
                   <td>${escapeHtml(t.gender)}</td>
                   <td><span class="pill ${t.status === 'checked_in' ? 'pill-success' : t.status === 'cancelled' ? 'pill-danger' : 'pill-warning'}">${escapeHtml(t.status)}</span></td>
                   <td><strong>${escapeHtml(t.seat_label || '—')}</strong></td>

@@ -37,39 +37,72 @@ async function createApp() {
     app.use(express.json({ limit: '2mb' }));
     app.use(express.urlencoded({ extended: true }));
 
-    // On Vercel serverless, keep SQLite synchronized with private Vercel Blob across all containers
+    // Prevent browser/CDN caching on all API endpoints so live updates always reflect immediately
+    app.use('/api', (_req, res, next) => {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+      next();
+    });
+
+    // On Vercel serverless, serialize API requests per container with a mutex so
+    // parallel Promise.all() reads can NEVER overwrite an in-flight write before flushToBlob()!
     if (db.isBlobSyncEnabled()) {
-      app.use('/api', async (req, res, next) => {
-        try {
-          await db.syncFromBlob();
-        } catch (_) {}
+      let apiLock = Promise.resolve();
 
-        const origJson = res.json.bind(res);
-        const origSend = res.send.bind(res);
-        let flushed = false;
+      app.use('/api', (req, res, next) => {
+        const prev = apiLock;
+        let releaseLock;
+        apiLock = new Promise((resolve) => {
+          releaseLock = resolve;
+        });
 
-        async function ensureFlushed() {
-          if (!flushed && db.isDirty()) {
-            flushed = true;
-            await db.flushToBlob();
+        let released = false;
+        const release = () => {
+          if (!released) {
+            released = true;
+            releaseLock();
           }
-        }
-
-        res.json = (body) => {
-          ensureFlushed()
-            .then(() => origJson(body))
-            .catch(() => origJson(body));
-          return res;
         };
 
-        res.send = (body) => {
-          ensureFlushed()
-            .then(() => origSend(body))
-            .catch(() => origSend(body));
-          return res;
-        };
+        res.on('finish', release);
+        res.on('close', release);
 
-        next();
+        prev
+          .then(async () => {
+            await db.syncFromBlob();
+
+            const origJson = res.json.bind(res);
+            const origSend = res.send.bind(res);
+            let flushed = false;
+
+            async function ensureFlushed() {
+              if (!flushed && db.isDirty()) {
+                flushed = true;
+                await db.flushToBlob();
+              }
+            }
+
+            res.json = (body) => {
+              ensureFlushed()
+                .then(() => origJson(body))
+                .catch(() => origJson(body));
+              return res;
+            };
+
+            res.send = (body) => {
+              ensureFlushed()
+                .then(() => origSend(body))
+                .catch(() => origSend(body));
+              return res;
+            };
+
+            next();
+          })
+          .catch((err) => {
+            release();
+            next(err);
+          });
       });
     }
 

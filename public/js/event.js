@@ -56,9 +56,23 @@
       </div>
       <div class="form-row">
         <div class="form-group">
+          <label>Domain / Branch *</label>
+          <select name="department" required>
+            <option value="CSE">CSE</option>
+            <option value="AIE">AIE (AI &amp; Engineering)</option>
+            <option value="AID">AID (AI &amp; Data Science)</option>
+            <option value="ECE">ECE</option>
+            <option value="EEE">EEE</option>
+            <option value="BBA/MBA">BBA / MBA</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
           <label>Section</label>
           <input name="section" placeholder="e.g. A / B / C" />
         </div>
+      </div>
+      <div class="form-row">
         <div class="form-group">
           <label>Year</label>
           <select name="year">
@@ -180,6 +194,7 @@
       roll_number: b.querySelector('[name="roll_number"]').value.trim(),
       email: b.querySelector('[name="email"]').value.trim(),
       phone: b.querySelector('[name="phone"]').value.trim(),
+      department: b.querySelector('[name="department"]').value,
       section: b.querySelector('[name="section"]').value.trim(),
       year: b.querySelector('[name="year"]').value,
       gender: b.querySelector('[name="gender"]').value,
