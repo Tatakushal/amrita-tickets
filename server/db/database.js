@@ -4,7 +4,26 @@ const initSqlJs = require('sql.js');
 const config = require('../config');
 
 let sqlDb = null;
+let SQLModule = null;
 let initialized = false;
+let dirty = false;
+
+const BLOB_DB_PATH = 'amrita_tickets.sqlite';
+
+function isBlobSyncEnabled() {
+  return Boolean(process.env.VERCEL && (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID));
+}
+
+async function streamToBuffer(stream) {
+  const reader = stream.getReader();
+  const chunks = [];
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks);
+}
 
 /**
  * Ensures the parent directory exists and persists the in-memory SQLite
@@ -12,6 +31,7 @@ let initialized = false;
  */
 function persist() {
   if (!sqlDb) return;
+  dirty = true;
   const dir = path.dirname(config.dbPath);
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
@@ -29,6 +49,51 @@ function persist() {
     } else {
       throw err;
     }
+  }
+}
+
+/**
+ * Pulls the latest shared SQLite database from private Vercel Blob before
+ * handling a serverless API request so all Vercel containers share 1 state.
+ */
+async function syncFromBlob() {
+  if (!isBlobSyncEnabled() || !SQLModule) return;
+  try {
+    const { get: blobGet } = await import('@vercel/blob');
+    const result = await blobGet(BLOB_DB_PATH, { access: 'private', useCache: false });
+    if (result && result.statusCode === 200 && result.stream) {
+      const buf = await streamToBuffer(result.stream);
+      if (buf.length > 0) {
+        if (sqlDb) {
+          try { sqlDb.close(); } catch (_) {}
+        }
+        sqlDb = new SQLModule.Database(buf);
+        dirty = false;
+      }
+    }
+  } catch (err) {
+    console.warn('[Blob Sync] Read skipped:', err.message);
+  }
+}
+
+/**
+ * Uploads the updated SQLite database back to private Vercel Blob if any
+ * write occurred during this request.
+ */
+async function flushToBlob() {
+  if (!isBlobSyncEnabled() || !sqlDb || !dirty) return;
+  try {
+    const { put } = await import('@vercel/blob');
+    const data = Buffer.from(sqlDb.export());
+    await put(BLOB_DB_PATH, data, {
+      access: 'private',
+      allowOverwrite: true,
+      addRandomSuffix: false,
+      contentType: 'application/octet-stream',
+    });
+    dirty = false;
+  } catch (err) {
+    console.error('[Blob Sync] Flush failed:', err.message);
   }
 }
 
@@ -132,17 +197,24 @@ async function initDatabase() {
   if (initialized) return;
   const wasmPath = require.resolve('sql.js/dist/sql-wasm.wasm');
   const wasmBinary = fs.readFileSync(wasmPath);
-  const SQL = await initSqlJs({ wasmBinary });
+  SQLModule = await initSqlJs({ wasmBinary });
   const dir = path.dirname(config.dbPath);
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
 
-  if (fs.existsSync(config.dbPath)) {
-    const fileBuffer = fs.readFileSync(config.dbPath);
-    sqlDb = new SQL.Database(fileBuffer);
-  } else {
-    sqlDb = new SQL.Database();
+  // On Vercel, try loading existing shared DB from private Blob first
+  if (isBlobSyncEnabled()) {
+    await syncFromBlob();
+  }
+
+  if (!sqlDb) {
+    if (fs.existsSync(config.dbPath)) {
+      const fileBuffer = fs.readFileSync(config.dbPath);
+      sqlDb = new SQLModule.Database(fileBuffer);
+    } else {
+      sqlDb = new SQLModule.Database();
+    }
   }
 
   const schemaPath = path.join(__dirname, 'schema.sql');
@@ -240,11 +312,18 @@ async function initDatabase() {
   sqlDb.run(`UPDATE platform_settings SET value = 'true' WHERE key = 'require_event_approval' AND value = 'false'`);
 
   persist();
+  if (isBlobSyncEnabled()) {
+    await flushToBlob();
+  }
   initialized = true;
 }
 
 module.exports = {
   initDatabase,
+  syncFromBlob,
+  flushToBlob,
+  isDirty: () => dirty,
+  isBlobSyncEnabled,
   all,
   get,
   run,

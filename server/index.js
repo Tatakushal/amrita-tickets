@@ -26,6 +26,7 @@ async function createApp() {
   appPromise = (async () => {
     await db.initDatabase();
     await seedIfEmpty();
+    await db.flushToBlob();
 
     const app = express();
     app.set('trust proxy', 1); // Required for HTTPS reverse proxies (Render, Railway, Vercel)
@@ -35,6 +36,42 @@ async function createApp() {
     app.use(cookieParser());
     app.use(express.json({ limit: '2mb' }));
     app.use(express.urlencoded({ extended: true }));
+
+    // On Vercel serverless, keep SQLite synchronized with private Vercel Blob across all containers
+    if (db.isBlobSyncEnabled()) {
+      app.use('/api', async (req, res, next) => {
+        try {
+          await db.syncFromBlob();
+        } catch (_) {}
+
+        const origJson = res.json.bind(res);
+        const origSend = res.send.bind(res);
+        let flushed = false;
+
+        async function ensureFlushed() {
+          if (!flushed && db.isDirty()) {
+            flushed = true;
+            await db.flushToBlob();
+          }
+        }
+
+        res.json = (body) => {
+          ensureFlushed()
+            .then(() => origJson(body))
+            .catch(() => origJson(body));
+          return res;
+        };
+
+        res.send = (body) => {
+          ensureFlushed()
+            .then(() => origSend(body))
+            .catch(() => origSend(body));
+          return res;
+        };
+
+        next();
+      });
+    }
 
     app.use('/uploads', express.static(UPLOAD_ROOT));
     app.use(express.static(path.resolve(process.cwd(), 'public')));

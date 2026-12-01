@@ -184,13 +184,18 @@
 
     el.querySelectorAll('[data-toggle-club]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        await api(`/api/admin/clubs/${btn.dataset.toggleClub}`, {
-          method: 'PATCH',
-          body: { approved: btn.dataset.next === '1' },
-        });
-        showToast('Club status updated.', 'success');
-        loadClubs();
-        loadAnalytics();
+        btn.disabled = true;
+        try {
+          await api(`/api/admin/clubs/${btn.dataset.toggleClub}`, {
+            method: 'PATCH',
+            body: { approved: btn.dataset.next === '1' },
+          });
+          showToast(btn.dataset.next === '1' ? 'Club approved!' : 'Club approval revoked.', 'success');
+          await Promise.all([loadClubs(), loadAnalytics()]);
+        } catch (err) {
+          showToast(err.message || 'Failed to update club status.', 'error');
+          btn.disabled = false;
+        }
       });
     });
 
@@ -257,16 +262,23 @@
       btn.addEventListener('click', async () => {
         const row = btn.closest('tr');
         const id = row.dataset.evRow;
-        await api(`/api/admin/events/${id}`, {
-          method: 'PATCH',
-          body: {
-            status: row.querySelector('.ev-status').value,
-            seating_policy: row.querySelector('.ev-policy').value,
-            allow_group_booking: row.querySelector('.ev-group').value === '1',
-          },
-        });
-        showToast('Event settings updated!', 'success');
-        loadAnalytics();
+        btn.disabled = true;
+        try {
+          await api(`/api/admin/events/${id}`, {
+            method: 'PATCH',
+            body: {
+              status: row.querySelector('.ev-status').value,
+              seating_policy: row.querySelector('.ev-policy').value,
+              allow_group_booking: row.querySelector('.ev-group').value === '1',
+            },
+          });
+          showToast('Event settings updated!', 'success');
+          await Promise.all([loadEvents(), loadAnalytics()]);
+        } catch (err) {
+          showToast(err.message || 'Failed to update event.', 'error');
+        } finally {
+          btn.disabled = false;
+        }
       });
     });
   }
