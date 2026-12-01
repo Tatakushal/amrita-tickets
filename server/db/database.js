@@ -130,7 +130,9 @@ function indexToRowLabel(index) {
  */
 async function initDatabase() {
   if (initialized) return;
-  const SQL = await initSqlJs();
+  const wasmPath = require.resolve('sql.js/dist/sql-wasm.wasm');
+  const wasmBinary = fs.readFileSync(wasmPath);
+  const SQL = await initSqlJs({ wasmBinary });
   const dir = path.dirname(config.dbPath);
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });

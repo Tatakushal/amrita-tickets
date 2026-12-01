@@ -1,12 +1,13 @@
 {
   "version": 2,
+  "framework": null,
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index.js" },
     { "source": "/uploads/(.*)", "destination": "/api/index.js" }
   ],
   "functions": {
     "api/index.js": {
-      "includeFiles": "server/db/schema.sql"
+      "includeFiles": "{server/db/schema.sql,node_modules/sql.js/dist/sql-wasm.wasm}"
     }
   }
 }

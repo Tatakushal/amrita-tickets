@@ -6,3 +6,5 @@ uploads/*
 *.sqlite
 *.sqlite-tmp
 .DS_Store
+
+.vercel

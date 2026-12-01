@@ -1,0 +1,7 @@
+node_modules
+data
+Dockerfile
+render.yaml
+.env
+*.sqlite
+*.sqlite-tmp
