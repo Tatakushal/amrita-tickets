@@ -54,7 +54,7 @@ const config = {
     grace_marks_sem_cap: '10',       // Max total grace marks per student per semester (editable by Super Admin)
   },
 
-  categories: ['Tech', 'Cultural', 'Workshop', 'Seminar', 'Sports', 'Fest'],
+  categories: ['Tech', 'Cultural', 'Workshop', 'Seminar', 'Sports', 'Fest', 'Celebration'],
 
   smtp: {
     host: process.env.SMTP_HOST || '',

@@ -277,7 +277,26 @@
   });
 
   document.getElementById('btn-toggle-fest-form')?.addEventListener('click', () => {
+    document.getElementById('council-celebration-form')?.classList.add('hidden');
     document.getElementById('council-fest-form')?.classList.toggle('hidden');
+  });
+
+  document.getElementById('btn-toggle-celebration-form')?.addEventListener('click', () => {
+    document.getElementById('council-fest-form')?.classList.add('hidden');
+    document.getElementById('council-celebration-form')?.classList.toggle('hidden');
+  });
+
+  document.getElementById('council-celebration-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const res = await api('/api/council/events', { method: 'POST', body: new FormData(e.target) });
+      showToast(res.message || 'Festival celebration posted!', 'success');
+      e.target.reset();
+      document.getElementById('council-celebration-form')?.classList.add('hidden');
+      await loadAll();
+    } catch (err) {
+      showToast(err.message || 'Failed to post festival celebration.', 'error');
+    }
   });
 
   document.getElementById('council-fest-form')?.addEventListener('submit', async (e) => {

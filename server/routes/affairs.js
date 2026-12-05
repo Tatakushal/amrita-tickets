@@ -67,7 +67,8 @@ function computePlacementStats(rows) {
 router.get('/public/showcase', (_req, res) => {
   const events = db.all(
     `SELECT e.id, e.title, e.category, e.description, e.banner, e.event_date, e.start_time, e.end_time,
-            e.status, e.capacity, c.name AS club_name, v.name AS venue_name,
+            e.status, e.capacity, c.name AS club_name,
+            CASE WHEN COALESCE(e.custom_place, '') != '' THEN e.custom_place ELSE v.name END AS venue_name,
             r.summary AS review_summary, r.highlights AS review_highlights, r.photos AS review_photos, r.updated_by AS review_by,
             (SELECT COUNT(*) FROM tickets t WHERE t.event_id = e.id AND t.status != 'cancelled') AS booked_count,
             (SELECT COUNT(*) FROM tickets t WHERE t.event_id = e.id AND t.status = 'checked_in') AS checked_in_count

@@ -392,9 +392,10 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
     });
   }
 
-  if (String(category || '').trim().toLowerCase() === 'fest') {
+  const catLower = String(category || '').trim().toLowerCase();
+  if (catLower === 'fest' || catLower === 'celebration') {
     return res.status(403).json({
-      error: 'Fest events can only be uploaded by the Student Council.',
+      error: 'Fest and Festival Celebration events can only be posted by the Student Council.',
     });
   }
 

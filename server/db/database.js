@@ -119,6 +119,10 @@ function applySchemaAndMigrations() {
     sqlDb.run("ALTER TABLE events ADD COLUMN compulsory_for TEXT NOT NULL DEFAULT ''");
     dirty = true;
   }
+  if (!eventCols.includes('custom_place')) {
+    sqlDb.run("ALTER TABLE events ADD COLUMN custom_place TEXT NOT NULL DEFAULT ''");
+    dirty = true;
+  }
 
   const userCols = all('PRAGMA table_info(users)').map((c) => c.name);
   if (!userCols.includes('department')) {

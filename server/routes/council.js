@@ -314,8 +314,10 @@ router.get('/venues', (_req, res) => {
 router.post('/events', upload.single('banner_file'), async (req, res) => {
   const {
     title,
+    category = 'Fest',
     description = '',
     venue_id,
+    custom_place = '',
     event_date,
     start_time,
     end_time,
@@ -336,26 +338,35 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
     banner_url = '',
   } = req.body || {};
 
-  if (!title || !venue_id || !event_date || !start_time || !end_time) {
-    return res.status(400).json({ error: 'Title, venue, event date, start time, and end time are required.' });
+  const safeCategory = String(category || '').trim().toLowerCase() === 'celebration' ? 'Celebration' : 'Fest';
+  const cleanPlace = String(custom_place || '').trim();
+
+  if (!title || (!venue_id && !cleanPlace) || !event_date || !start_time || !end_time) {
+    return res.status(400).json({ error: 'Title, place/venue, event date, start time, and end time are required.' });
   }
   if (start_time >= end_time) {
     return res.status(400).json({ error: 'End time must be after start time.' });
   }
 
-  const venue = db.get('SELECT * FROM venues WHERE id = ?', [Number(venue_id)]);
+  let venue = venue_id ? db.get('SELECT * FROM venues WHERE id = ?', [Number(venue_id)]) : null;
+  if (!venue && cleanPlace) {
+    // Open-air / custom place celebration: bind FK to default campus venue while displaying custom_place
+    venue = db.get('SELECT * FROM venues ORDER BY id ASC LIMIT 1');
+  }
   if (!venue) return res.status(404).json({ error: 'Selected venue does not exist.' });
 
-  const overlap = findVenueOverlap(db, {
-    venueId: venue.id,
-    eventDate: event_date,
-    startTime: start_time,
-    endTime: end_time,
-  });
-  if (overlap) {
-    return res.status(409).json({
-      error: `Venue "${venue.name}" is already booked on ${event_date} from ${overlap.start_time} to ${overlap.end_time} ("${overlap.title}").`,
+  if (!cleanPlace) {
+    const overlap = findVenueOverlap(db, {
+      venueId: venue.id,
+      eventDate: event_date,
+      startTime: start_time,
+      endTime: end_time,
     });
+    if (overlap) {
+      return res.status(409).json({
+        error: `Venue "${venue.name}" is already booked on ${event_date} from ${overlap.start_time} to ${overlap.end_time} ("${overlap.title}").`,
+      });
+    }
   }
 
   // Ensure an official "Student Council" host club record exists for Fest events
@@ -441,12 +452,13 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
     const result = tx.run(
       `INSERT INTO events
         (club_id, venue_id, title, category, description, banner, event_date, start_time, end_time,
-         capacity, allocation_mode, seating_policy, allow_group_booking, max_group_size, is_paid, ticket_price, status, reviewed_by, requires_qr, requires_seating, unlimited_capacity, allowed_years, is_compulsory, compulsory_for)
-       VALUES (?, ?, ?, 'Fest', ?, ?, ?, ?, ?, ?, 'next_available', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         capacity, allocation_mode, seating_policy, allow_group_booking, max_group_size, is_paid, ticket_price, status, reviewed_by, requires_qr, requires_seating, unlimited_capacity, allowed_years, is_compulsory, compulsory_for, custom_place)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'next_available', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         councilClub.id,
         venue.id,
         String(title).trim(),
+        safeCategory,
         String(description).trim(),
         finalBanner,
         String(event_date).trim(),
@@ -466,6 +478,7 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
         allowedYearsStr,
         compulsoryFlag,
         compulsoryForStr,
+        cleanPlace,
       ]
     );
     eventId = result.lastInsertRowid;

@@ -284,7 +284,8 @@ a { color: inherit; text-decoration: none; }
 .cat-pill[data-cat="Workshop"].active { background: var(--lavender); }
 .cat-pill[data-cat="Seminar"].active  { background: var(--mint); }
 .cat-pill[data-cat="Sports"].active   { background: #d4834b; }
-.cat-pill[data-cat="Fest"].active     { background: var(--accent); color: var(--text); }
+.cat-pill[data-cat="Fest"].active        { background: var(--accent); color: var(--text); }
+.cat-pill[data-cat="Celebration"].active { background: #d97706; color: #fff; }
 
 /* ============================================================================
    Tactile Poster Cards & Ticket-Stub Event Cards
@@ -379,7 +380,8 @@ a { color: inherit; text-decoration: none; }
 .event-poster.cat-workshop { background: linear-gradient(135deg, #7a6899 0%, #c47fa0 100%); }
 .event-poster.cat-seminar  { background: linear-gradient(135deg, #4e9f88 0%, #7db8a2 100%); }
 .event-poster.cat-sports   { background: linear-gradient(135deg, #c97a4b 0%, #dfb260 100%); }
-.event-poster.cat-fest     { background: linear-gradient(135deg, #b83b5e 0%, #d47b4a 55%, #e3b25a 100%); }
+.event-poster.cat-fest        { background: linear-gradient(135deg, #b83b5e 0%, #d47b4a 55%, #e3b25a 100%); }
+.event-poster.cat-celebration { background: linear-gradient(135deg, #d97706 0%, #e09f3e 55%, #c84b31 100%); }
 
 .event-poster img {
   position: absolute;
