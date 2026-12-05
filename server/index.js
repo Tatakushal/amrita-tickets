@@ -96,6 +96,9 @@ async function createApp() {
     app.use('/api/auth/club/register', authRateLimiter);
     app.use('/api/auth/forgot-password', authRateLimiter);
     app.use('/api/auth/reset-password', authRateLimiter);
+    app.use('/api/auth/change-password', authRateLimiter);
+    app.use('/api/auth/admin-hardware/request-approval', authRateLimiter);
+    app.use('/api/auth/admin-hardware/verify-approval', authRateLimiter);
     app.use('/api/student/book', publicActionLimiter);
     app.use('/api/student/tickets', publicActionLimiter);
     app.use('/api/affairs/public/student-updates', publicActionLimiter);

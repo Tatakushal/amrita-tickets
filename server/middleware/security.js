@@ -176,6 +176,25 @@ function validateStrongPassword(password) {
   return null;
 }
 
+/**
+ * Sanitizes user-supplied URLs to block javascript:, data:, CSS breakout, and XSS payloads.
+ * Strictly allows only relative /uploads/ paths or valid http(s):// URLs without quotes/parens.
+ */
+function sanitizeSafeUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^\/uploads\/[A-Za-z0-9._-]+$/.test(s)) return s;
+  try {
+    const u = new URL(s);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+    const href = u.href;
+    if (/['"()<>\\\s]/.test(href)) return '';
+    return href;
+  } catch (_) {
+    return '';
+  }
+}
+
 module.exports = {
   authRateLimiter,
   publicActionLimiter,
@@ -184,4 +203,5 @@ module.exports = {
   csrfOriginGuard,
   safeCsvCell,
   validateStrongPassword,
+  sanitizeSafeUrl,
 };

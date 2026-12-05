@@ -8,6 +8,7 @@ const { findVenueOverlap } = require('../services/seatAllocator');
 const { cloneVenueSeatsToEvent } = require('../db/seed');
 const { generateQrToken } = require('../services/qrService');
 const { sendBookingConfirmationEmail } = require('../services/emailService');
+const { safeCsvCell, sanitizeSafeUrl } = require('../middleware/security');
 
 const router = express.Router();
 
@@ -534,7 +535,7 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
     ? allocation_mode
     : 'next_available';
   const safeCategory = config.categories.includes(category) ? category : club.category || 'Tech';
-  const banner = req.file ? `/uploads/${req.file.filename}` : String(banner_url || '').trim();
+  const banner = req.file ? `/uploads/${req.file.filename}` : sanitizeSafeUrl(banner_url);
   const groupAllowed = allow_group_booking === true || allow_group_booking === 'true' || allow_group_booking === '1' ? 1 : 0;
   const paidFlag = is_paid === true || is_paid === 'true' || is_paid === '1' ? 1 : 0;
 
@@ -1168,11 +1169,6 @@ router.get('/events/:id/export.csv', (req, res) => {
     'Re-Check Count',
   ];
 
-  const escapeCsv = (val) => {
-    const s = String(val ?? '');
-    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-
   const lines = [headers.join(',')];
   for (const r of rows) {
     lines.push(
@@ -1193,7 +1189,7 @@ router.get('/events/:id/export.csv', (req, res) => {
         r.checked_in_at,
         r.recheck_count,
       ]
-        .map(escapeCsv)
+        .map(safeCsvCell)
         .join(',')
     );
   }

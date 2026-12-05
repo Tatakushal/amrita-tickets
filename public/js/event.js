@@ -158,8 +158,8 @@
       const remaining = Math.max(0, currentEvent.capacity - currentEvent.booked_count);
       const soldOut = !isOpenEntry && !isUnlimited && (remaining === 0 || currentEvent.status !== 'published');
 
-      if (currentEvent.banner) {
-        heroEl.style.backgroundImage = `linear-gradient(to right, rgba(11,15,25,0.92), rgba(11,15,25,0.68)), url('${currentEvent.banner}')`;
+      if (currentEvent.banner && (/^\/uploads\/[A-Za-z0-9._-]+$/.test(currentEvent.banner) || /^https?:\/\/[^'"()<>\\\s]+$/.test(currentEvent.banner))) {
+        heroEl.style.backgroundImage = `linear-gradient(to right, rgba(11,15,25,0.92), rgba(11,15,25,0.68)), url('${encodeURI(currentEvent.banner)}')`;
         heroEl.style.backgroundSize = 'cover';
         heroEl.style.backgroundPosition = 'center';
       }

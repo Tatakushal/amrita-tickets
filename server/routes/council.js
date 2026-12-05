@@ -6,6 +6,7 @@ const { upload, persistUploadedFile } = require('../middleware/upload');
 const { sendEventDecisionEmail } = require('../services/emailService');
 const { findVenueOverlap } = require('../services/seatAllocator');
 const { cloneVenueSeatsToEvent } = require('../db/seed');
+const { safeCsvCell, sanitizeSafeUrl } = require('../middleware/security');
 
 const router = express.Router();
 
@@ -282,12 +283,11 @@ router.get('/events/:id/export.csv', (req, res) => {
     [event.id]
   );
 
-  const escapeCsv = (v) => (/[",\n\r]/.test(String(v ?? '')) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ''));
   const lines = ['Ticket ID,Name,Roll Number,Section,Year,Gender,Email,Phone,Status,Seat,Booked At,Checked In At'];
   for (const r of rows) {
     lines.push(
       [r.id, r.name, r.roll_number, r.section, r.year, r.gender, r.email, r.phone, r.status, r.seat_label, r.booked_at, r.checked_in_at]
-        .map(escapeCsv)
+        .map(safeCsvCell)
         .join(',')
     );
   }
@@ -445,7 +445,7 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
   const canPublishDirect = req.auth.role === 'super_admin' || Boolean(req.auth.is_head);
   const finalStatus = canPublishDirect ? 'published' : 'pending';
   const finalPolicy = ['mixed', 'gender_split_lr', 'venue_zones'].includes(seating_policy) ? seating_policy : 'mixed';
-  const finalBanner = req.file ? await persistUploadedFile(req.file) : String(banner_url || '').trim();
+  const finalBanner = req.file ? await persistUploadedFile(req.file) : sanitizeSafeUrl(banner_url);
 
   let eventId;
   db.transaction((tx) => {
