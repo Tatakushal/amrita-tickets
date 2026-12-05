@@ -441,18 +441,149 @@
     }
   }
 
+  let pendingHwCreds = null;
+
   document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const email = String(fd.get('email') || '').trim();
+    const password = String(fd.get('password') || '');
+    const hwBox = document.getElementById('admin-hw-approval-box');
+    hwBox?.classList.add('hidden');
     try {
-      await api('/api/auth/login', {
+      const res = await api('/api/auth/login', {
         method: 'POST',
-        body: { role: 'super_admin', email: fd.get('email'), password: fd.get('password') },
+        body: { role: 'super_admin', email, password },
       });
       showToast('Signed in as Super Admin', 'success');
       await checkSession();
+      if (res?.prompt_save_hardware) {
+        document.getElementById('save-hw-prompt-modal')?.classList.add('open');
+      }
     } catch (err) {
+      if (err?.data?.requires_hardware_approval || /locked to approved hardware/i.test(err.message || '')) {
+        pendingHwCreds = { email, password };
+        hwBox?.classList.remove('hidden');
+      }
       showToast(err.message, 'error');
+    }
+  });
+
+  // New Hardware Approval Flow (when Super Admin signs in from an unsaved laptop/phone)
+  document.getElementById('btn-request-hw-otp')?.addEventListener('click', async () => {
+    if (!pendingHwCreds) return;
+    try {
+      const res = await api('/api/auth/admin-hardware/request-approval', {
+        method: 'POST',
+        body: pendingHwCreds,
+      });
+      showToast(res.message || '6-digit hardware approval code sent!', 'success');
+      document.getElementById('admin-hw-verify-form')?.classList.remove('hidden');
+      document.getElementById('hw-verify-code')?.focus();
+    } catch (err) {
+      showToast(err.message || 'Failed to request approval code.', 'error');
+    }
+  });
+
+  document.getElementById('admin-hw-verify-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!pendingHwCreds) return;
+    try {
+      const res = await api('/api/auth/admin-hardware/verify-approval', {
+        method: 'POST',
+        body: {
+          ...pendingHwCreds,
+          code: document.getElementById('hw-verify-code').value.trim(),
+          device_name: document.getElementById('hw-verify-name').value.trim(),
+          save_hardware: document.getElementById('hw-verify-save').checked,
+        },
+      });
+      showToast(res.message || 'Hardware verified!', 'success');
+      pendingHwCreds = null;
+      document.getElementById('admin-hw-approval-box')?.classList.add('hidden');
+      await checkSession();
+    } catch (err) {
+      showToast(err.message || 'Verification failed.', 'error');
+    }
+  });
+
+  // "Should we save this hardware?" Confirmation Modal
+  const saveHwPromptModal = document.getElementById('save-hw-prompt-modal');
+  const closeSaveHwPrompt = () => saveHwPromptModal?.classList.remove('open');
+  document.getElementById('close-save-hw-prompt')?.addEventListener('click', closeSaveHwPrompt);
+  document.getElementById('btn-skip-save-hw')?.addEventListener('click', closeSaveHwPrompt);
+  document.getElementById('save-hw-prompt-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const device_name = new FormData(e.target).get('device_name') || '';
+    try {
+      const res = await api('/api/auth/admin-hardware/trust', { method: 'POST', body: { device_name } });
+      showToast(res.message || 'Hardware saved!', 'success');
+      e.target.reset();
+      closeSaveHwPrompt();
+    } catch (err) {
+      showToast(err.message || 'Could not save hardware.', 'error');
+    }
+  });
+
+  // Trusted Hardware Manager Modal
+  const adminHwModal = document.getElementById('admin-hardware-modal');
+  async function loadAdminHardwareList() {
+    const statusBar = document.getElementById('admin-hw-status-bar');
+    const listEl = document.getElementById('admin-hw-list');
+    try {
+      const data = await api('/api/auth/admin-hardware');
+      statusBar.innerHTML = data.hardware_lock_active
+        ? `<span class="pill pill-success">Hardware Lock ACTIVE (${data.devices.length} saved device${data.devices.length === 1 ? '' : 's'})</span>`
+        : `<span class="pill pill-warning">Hardware Lock OFF — Save this device below to enable hardware-only Super Admin login</span>`;
+
+      listEl.innerHTML = data.devices.length
+        ? data.devices
+            .map(
+              (d) => `
+              <div class="flex-between" style="padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;background:var(--bg-elevated);">
+                <div>
+                  <strong>${escapeHtml(d.device_name)}</strong>
+                  ${d.is_current ? '<span class="pill pill-info" style="margin-left:6px;">This Device</span>' : ''}
+                  <div class="muted" style="font-size:0.75rem;margin-top:2px;">Saved: ${escapeHtml(d.created_at)} &middot; Last used: ${escapeHtml(d.last_used_at)}</div>
+                </div>
+                <button type="button" class="sa-btn sa-btn-sm btn-revoke-hw" data-id="${d.id}" style="color:#b71c1c;">Remove</button>
+              </div>`
+            )
+            .join('')
+        : `<p class="muted" style="font-size:0.84rem;margin:0;">No hardware devices saved yet.</p>`;
+
+      listEl.querySelectorAll('.btn-revoke-hw').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          if (!confirm('Remove this device from Super Admin trusted hardware?')) return;
+          try {
+            const res = await api(`/api/auth/admin-hardware/${btn.dataset.id}`, { method: 'DELETE' });
+            showToast(res.message || 'Device removed.', 'info');
+            await loadAdminHardwareList();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+      });
+    } catch (err) {
+      statusBar.innerHTML = `<span class="muted">${escapeHtml(err.message)}</span>`;
+    }
+  }
+
+  document.getElementById('btn-open-hw-lock')?.addEventListener('click', async () => {
+    adminHwModal?.classList.add('open');
+    await loadAdminHardwareList();
+  });
+  document.getElementById('close-admin-hw-modal')?.addEventListener('click', () => adminHwModal?.classList.remove('open'));
+  document.getElementById('admin-hw-add-current-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const device_name = new FormData(e.target).get('device_name') || '';
+    try {
+      const res = await api('/api/auth/admin-hardware/trust', { method: 'POST', body: { device_name } });
+      showToast(res.message || 'Current hardware saved!', 'success');
+      e.target.reset();
+      await loadAdminHardwareList();
+    } catch (err) {
+      showToast(err.message || 'Failed to save hardware.', 'error');
     }
   });
 

@@ -427,6 +427,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // If an unauthenticated student tries to unhide a protected dashboard container via DevTools,
   // immediately re-hide it. All actual data & mutations remain strictly server-enforced via HttpOnly JWTs.
   const protectedIds = [
+    { id: 'admin-app-view', roles: ['super_admin'] },
     { id: 'admin-dashboard', roles: ['super_admin'] },
     { id: 'council-dashboard', roles: ['council', 'super_admin'] },
     { id: 'club-dashboard', roles: ['club', 'super_admin'] },

@@ -22,6 +22,29 @@
         <div class="form-group"><label>Password</label><input name="password" type="password" required placeholder="••••••••" /></div>
         <button type="submit" class="sa-btn sa-btn-primary" style="width:100%;padding:10px;">Sign In as Council Head (Super Admin)</button>
       </form>
+      <div id="admin-hw-approval-box" class="hidden" style="margin-top:16px;padding:14px;border:1.5px solid #c62828;border-radius:12px;background:#fff5f5;">
+        <strong style="color:#b71c1c;display:block;margin-bottom:4px;">Unrecognized Hardware Device</strong>
+        <p class="muted" style="font-size:0.8rem;margin:0 0 10px;">
+          Super Admin login is locked to approved hardware. Verify via a 6-digit approval code sent to the Super Admin email to sign in from this device.
+        </p>
+        <button type="button" id="btn-request-hw-otp" class="sa-btn sa-btn-sm" style="width:100%;margin-bottom:10px;">Send 6-Digit Hardware Approval Code</button>
+        <form id="admin-hw-verify-form" class="hidden">
+          <div class="form-group">
+            <label>6-Digit Approval Code *</label>
+            <input id="hw-verify-code" type="text" inputmode="numeric" maxlength="6" required placeholder="123456" />
+          </div>
+          <div class="form-group">
+            <label>Hardware Name (Optional)</label>
+            <input id="hw-verify-name" type="text" placeholder="e.g. Council Head Laptop" />
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:0.82rem;margin-bottom:10px;cursor:pointer;">
+            <input id="hw-verify-save" type="checkbox" checked style="width:auto;min-height:auto;" />
+            <span><strong>Save this hardware</strong> for future Super Admin logins</span>
+          </label>
+          <button type="submit" class="sa-btn sa-btn-primary" style="width:100%;">Verify &amp; Sign In</button>
+        </form>
+      </div>
+
       <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;">
         <a href="/" style="color:var(--ed-muted);">&larr; Back to Portal</a>
         <a href="#" data-forgot-role="super_admin" style="color:var(--ed-rose);font-weight:700;">Forgot password?</a>
@@ -59,6 +82,7 @@
           </select>
           <button type="button" id="btn-top-add-ach" class="sa-btn sa-btn-primary editor-only">+ Add Achievement</button>
           <a href="/api/admin/backup/sqlite" class="sa-btn sa-btn-sm" title="Download full SQLite database backup">Backup DB</a>
+          <button type="button" id="btn-open-hw-lock" class="sa-btn sa-btn-sm" title="Manage trusted Super Admin hardware devices">Hardware</button>
           <button type="button" id="btn-open-change-pw" class="sa-btn sa-btn-sm">Password</button>
           <button id="btn-logout" type="button" class="sa-btn sa-btn-sm hidden">Sign Out</button>
         </div>
@@ -697,6 +721,48 @@
     <div class="modal" style="max-width:620px;">
       <div class="flex-between" style="margin-bottom:10px;"><h3 id="hack-modal-title" style="margin:0;">Hackathon Details</h3><button type="button" id="close-hack-modal" class="sa-btn sa-btn-sm">Close</button></div>
       <div id="hack-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Save Hardware Confirmation Prompt (Super Admin Only) -->
+  <div id="save-hw-prompt-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:460px;">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <h3 style="margin:0;">Save This Hardware for Super Admin?</h3>
+        <button type="button" id="close-save-hw-prompt" class="sa-btn sa-btn-sm">Not Now</button>
+      </div>
+      <p class="muted" style="font-size:0.86rem;margin-top:0;">
+        Should we save this device as <strong>Trusted Super Admin Hardware</strong>? Once saved, Super Admin login will be locked to your approved hardware devices only — nobody on another laptop or phone can sign in, even with the password.
+      </p>
+      <form id="save-hw-prompt-form">
+        <div class="form-group">
+          <label>Device Label (Optional)</label>
+          <input name="device_name" placeholder="e.g. Council Head Office Laptop" />
+        </div>
+        <div class="flex-gap" style="justify-content:flex-end;">
+          <button type="button" id="btn-skip-save-hw" class="sa-btn">No, Don't Save</button>
+          <button type="submit" class="sa-btn sa-btn-primary">Yes, Save This Hardware</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Trusted Hardware Manager (Super Admin Only) -->
+  <div id="admin-hardware-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:560px;">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <h3 style="margin:0;">Super Admin Hardware Lock</h3>
+        <button type="button" id="close-admin-hw-modal" class="sa-btn sa-btn-sm">Close</button>
+      </div>
+      <p class="muted" style="font-size:0.84rem;margin-top:0;">
+        Only saved hardware devices can sign into the Super Admin (Student Council Head) account once Hardware Lock is enabled.
+      </p>
+      <div id="admin-hw-status-bar" style="margin-bottom:14px;"></div>
+      <div id="admin-hw-list" style="margin-bottom:14px;"></div>
+      <form id="admin-hw-add-current-form" class="flex-gap" style="padding-top:12px;border-top:1px solid var(--border);">
+        <input name="device_name" placeholder="Nickname for this device (optional)" style="flex:1;" />
+        <button type="submit" class="sa-btn sa-btn-primary">Save Current Hardware</button>
+      </form>
     </div>
   </div>
 

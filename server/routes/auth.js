@@ -9,6 +9,47 @@ const { sendPasswordResetEmail } = require('../services/emailService');
 
 const router = express.Router();
 
+const HW_COOKIE_NAME = 'amrita_hw_device';
+
+function hashHwToken(raw) {
+  return crypto.createHash('sha256').update(String(raw || '')).digest('hex');
+}
+
+function setHardwareCookie(res, rawToken) {
+  res.cookie(HW_COOKIE_NAME, rawToken, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: config.isProduction,
+    maxAge: 5 * 365 * 24 * 60 * 60 * 1000, // 5 years
+    path: '/',
+  });
+}
+
+function parseDeviceLabel(ua = '') {
+  const s = String(ua);
+  const os = /Windows/i.test(s)
+    ? 'Windows PC'
+    : /Macintosh|Mac OS/i.test(s)
+    ? 'Mac'
+    : /Android/i.test(s)
+    ? 'Android'
+    : /iPhone|iPad/i.test(s)
+    ? 'iPhone / iPad'
+    : /Linux/i.test(s)
+    ? 'Linux PC'
+    : 'Trusted Device';
+  const browser = /Edg\//i.test(s)
+    ? 'Edge'
+    : /Chrome\//i.test(s)
+    ? 'Chrome'
+    : /Firefox\//i.test(s)
+    ? 'Firefox'
+    : /Safari\//i.test(s)
+    ? 'Safari'
+    : 'Browser';
+  return `${os} (${browser})`;
+}
+
 /**
  * GET /api/auth/me
  * Returns current authenticated session identity (super_admin, club, or scanner).
@@ -67,10 +108,39 @@ router.post('/login', (req, res) => {
     if (!admin || !bcrypt.compareSync(password, admin.password_hash)) {
       return res.status(401).json({ error: 'Invalid Super Admin credentials.' });
     }
+
+    // Super Admin Hardware Lock check
+    const trustedCount =
+      db.get('SELECT COUNT(*) AS cnt FROM admin_trusted_devices WHERE admin_id = ?', [admin.id])?.cnt || 0;
+    const rawHw = req.cookies?.[HW_COOKIE_NAME] || '';
+    const matchedDevice = rawHw
+      ? db.get('SELECT * FROM admin_trusted_devices WHERE admin_id = ? AND device_hash = ?', [
+          admin.id,
+          hashHwToken(rawHw),
+        ])
+      : null;
+
+    if (trustedCount > 0 && !matchedDevice) {
+      return res.status(403).json({
+        requires_hardware_approval: true,
+        error:
+          'Super Admin login is locked to approved hardware. This device is not saved as trusted hardware.',
+      });
+    }
+
+    if (matchedDevice) {
+      db.run("UPDATE admin_trusted_devices SET last_used_at = datetime('now') WHERE id = ?", [matchedDevice.id]);
+    }
+
     const user = { id: admin.id, role: 'super_admin', name: admin.name, email: admin.email };
     const token = signToken(user);
     setAuthCookie(res, token);
-    return res.json({ user, token });
+    return res.json({
+      user,
+      token,
+      hardware_trusted: Boolean(matchedDevice),
+      prompt_save_hardware: !matchedDevice,
+    });
   }
 
   if (role === 'club') {
@@ -342,6 +412,171 @@ router.post('/reset-password', (req, res) => {
   db.run('UPDATE password_reset_tokens SET used = 1 WHERE role = ? AND account_id = ?', [acct.dbRole, acct.id]);
 
   res.json({ ok: true, message: 'Password reset successfully! You can now sign in with your new password.' });
+});
+
+// =============================================================================
+// SUPER ADMIN HARDWARE LOCK & TRUSTED DEVICE MANAGEMENT (Super Admin Only)
+// =============================================================================
+
+/**
+ * GET /api/auth/admin-hardware
+ * Lists all saved hardware devices for the logged-in Super Admin.
+ */
+router.get('/admin-hardware', requireAuth(['super_admin']), (req, res) => {
+  const rawHw = req.cookies?.[HW_COOKIE_NAME] || '';
+  const currentHash = rawHw ? hashHwToken(rawHw) : '';
+  const devices = db
+    .all(
+      `SELECT id, device_name, user_agent, created_at, last_used_at, device_hash
+       FROM admin_trusted_devices
+       WHERE admin_id = ?
+       ORDER BY last_used_at DESC`,
+      [req.auth.id]
+    )
+    .map((d) => ({
+      id: d.id,
+      device_name: d.device_name,
+      user_agent: d.user_agent,
+      created_at: d.created_at,
+      last_used_at: d.last_used_at,
+      is_current: Boolean(currentHash && d.device_hash === currentHash),
+    }));
+
+  res.json({
+    devices,
+    hardware_lock_active: devices.length > 0,
+    current_device_trusted: devices.some((d) => d.is_current),
+  });
+});
+
+/**
+ * POST /api/auth/admin-hardware/trust
+ * Saves the current hardware device as trusted for Super Admin login.
+ */
+router.post('/admin-hardware/trust', requireAuth(['super_admin']), (req, res) => {
+  const ua = String(req.headers['user-agent'] || '').slice(0, 220);
+  const label = String(req.body?.device_name || '').trim() || parseDeviceLabel(ua);
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const devHash = hashHwToken(rawToken);
+
+  db.run(
+    `INSERT INTO admin_trusted_devices (admin_id, device_hash, device_name, user_agent)
+     VALUES (?, ?, ?, ?)`,
+    [req.auth.id, devHash, label, ua]
+  );
+
+  setHardwareCookie(res, rawToken);
+  res.status(201).json({
+    ok: true,
+    device_name: label,
+    message: `Hardware "${label}" saved! Super Admin login is now locked to approved hardware.`,
+  });
+});
+
+/**
+ * DELETE /api/auth/admin-hardware/:id
+ * Revokes a saved hardware device.
+ */
+router.delete('/admin-hardware/:id', requireAuth(['super_admin']), (req, res) => {
+  const devId = Number(req.params.id);
+  const row = db.get('SELECT * FROM admin_trusted_devices WHERE id = ? AND admin_id = ?', [devId, req.auth.id]);
+  if (!row) return res.status(404).json({ error: 'Trusted hardware device not found.' });
+
+  const rawHw = req.cookies?.[HW_COOKIE_NAME] || '';
+  if (rawHw && hashHwToken(rawHw) === row.device_hash) {
+    res.clearCookie(HW_COOKIE_NAME, { path: '/' });
+  }
+  db.run('DELETE FROM admin_trusted_devices WHERE id = ? AND admin_id = ?', [devId, req.auth.id]);
+  res.json({ ok: true, message: `Removed "${row.device_name}" from trusted hardware.` });
+});
+
+/**
+ * POST /api/auth/admin-hardware/request-approval
+ * Sends a 6-digit approval code to the Super Admin email when signing in from a new hardware device.
+ */
+router.post('/admin-hardware/request-approval', (req, res) => {
+  const { email, password } = req.body || {};
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Super Admin email and password are required.' });
+  }
+  const admin = db.get('SELECT * FROM admins WHERE LOWER(email) = LOWER(?)', [String(email).trim()]);
+  if (!admin || !bcrypt.compareSync(password, admin.password_hash)) {
+    return res.status(401).json({ error: 'Invalid Super Admin credentials.' });
+  }
+
+  const code = String(crypto.randomInt(100000, 999999));
+  const codeHash = crypto.createHash('sha256').update(`hw:${code}`).digest('hex');
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
+  db.run(
+    `INSERT INTO password_reset_tokens (role, account_id, email, code_hash, expires_at)
+     VALUES ('super_admin', ?, ?, ?, ?)`,
+    [admin.id, admin.email, codeHash, expiresAt]
+  );
+
+  if (!config.isProduction || !config.smtp.host) {
+    console.log(`[HARDWARE APPROVAL] Super Admin (${admin.email}) -> 6-digit code: ${code}`);
+  }
+  sendPasswordResetEmail({ to: admin.email, name: `${admin.name} (New Hardware Approval)`, code }).catch(() => {});
+
+  res.json({
+    ok: true,
+    message: 'A 6-digit hardware approval code has been sent to the Super Admin email (valid for 15 minutes).',
+  });
+});
+
+/**
+ * POST /api/auth/admin-hardware/verify-approval
+ * Verifies the 6-digit approval code and signs Super Admin in, optionally saving this new hardware.
+ */
+router.post('/admin-hardware/verify-approval', (req, res) => {
+  const { email, password, code, save_hardware = true, device_name = '' } = req.body || {};
+  if (!email || !password || !code) {
+    return res.status(400).json({ error: 'Email, password, and 6-digit approval code are required.' });
+  }
+  const admin = db.get('SELECT * FROM admins WHERE LOWER(email) = LOWER(?)', [String(email).trim()]);
+  if (!admin || !bcrypt.compareSync(password, admin.password_hash)) {
+    return res.status(401).json({ error: 'Invalid Super Admin credentials.' });
+  }
+
+  const codeHash = crypto.createHash('sha256').update(`hw:${String(code).trim()}`).digest('hex');
+  const tokenRow = db.get(
+    `SELECT * FROM password_reset_tokens
+     WHERE role = 'super_admin' AND account_id = ? AND code_hash = ? AND used = 0
+     ORDER BY id DESC LIMIT 1`,
+    [admin.id, codeHash]
+  );
+  if (!tokenRow || new Date(tokenRow.expires_at).getTime() < Date.now()) {
+    return res.status(400).json({ error: 'Invalid or expired hardware approval code.' });
+  }
+
+  db.run(`UPDATE password_reset_tokens SET used = 1 WHERE id = ?`, [tokenRow.id]);
+
+  let savedLabel = '';
+  if (save_hardware === true || save_hardware === 'true' || save_hardware === '1') {
+    const ua = String(req.headers['user-agent'] || '').slice(0, 220);
+    savedLabel = String(device_name || '').trim() || parseDeviceLabel(ua);
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    db.run(
+      `INSERT INTO admin_trusted_devices (admin_id, device_hash, device_name, user_agent)
+       VALUES (?, ?, ?, ?)`,
+      [admin.id, hashHwToken(rawToken), savedLabel, ua]
+    );
+    setHardwareCookie(res, rawToken);
+  }
+
+  const user = { id: admin.id, role: 'super_admin', name: admin.name, email: admin.email };
+  const jwtToken = signToken(user);
+  setAuthCookie(res, jwtToken);
+  res.json({
+    ok: true,
+    user,
+    token: jwtToken,
+    saved_hardware: Boolean(savedLabel),
+    message: savedLabel
+      ? `Signed in and saved "${savedLabel}" as trusted hardware!`
+      : 'Signed in for this session only (hardware not saved).',
+  });
 });
 
 module.exports = router;

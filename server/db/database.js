@@ -60,6 +60,19 @@ function applySchemaAndMigrations() {
   const schemaSql = fs.readFileSync(schemaPath, 'utf8');
   sqlDb.exec(schemaSql);
 
+  sqlDb.exec(`
+    CREATE TABLE IF NOT EXISTS admin_trusted_devices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      admin_id INTEGER NOT NULL,
+      device_hash TEXT NOT NULL UNIQUE,
+      device_name TEXT NOT NULL DEFAULT 'Trusted Hardware',
+      user_agent TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      last_used_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (admin_id) REFERENCES admins(id) ON DELETE CASCADE
+    );
+  `);
+
   const clubCols = all('PRAGMA table_info(clubs)').map((c) => c.name);
   const extraClubCols = [
     ['tagline', "TEXT DEFAULT ''"],
