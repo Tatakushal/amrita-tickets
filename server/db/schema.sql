@@ -278,3 +278,164 @@ CREATE TABLE IF NOT EXISTS recheck_logs (
   FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE CASCADE,
   FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
 );
+
+-- =============================================================================
+-- STUDENT AFFAIRS & CAMPUS GOVERNANCE TABLES (Amrita Amaravati — Since 2022)
+-- =============================================================================
+
+-- 13. Event Reviews & Photos (Post-event summary + multiple photos for Calendar)
+CREATE TABLE IF NOT EXISTS event_reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id INTEGER NOT NULL UNIQUE,
+  summary TEXT NOT NULL DEFAULT '',
+  highlights TEXT DEFAULT '',
+  photos TEXT DEFAULT '[]', -- JSON array of image URLs (/uploads/... or https://...)
+  updated_by TEXT DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+);
+
+-- 14. Hackathons (Clear hackathon info, team, prize, participating students & photos)
+CREATE TABLE IF NOT EXISTS hackathons (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  organizer TEXT NOT NULL DEFAULT '',
+  event_date TEXT NOT NULL,           -- YYYY-MM-DD
+  mode TEXT NOT NULL DEFAULT 'Offline' CHECK (mode IN ('Offline', 'Online', 'Hybrid')),
+  scope TEXT NOT NULL DEFAULT 'External' CHECK (scope IN ('Internal', 'External', 'National', 'International')),
+  team_name TEXT DEFAULT '',
+  prize TEXT DEFAULT 'Participant',   -- e.g. 1st Prize, Winner, Finalist, Participant
+  project_title TEXT DEFAULT '',
+  summary TEXT DEFAULT '',
+  students TEXT NOT NULL DEFAULT '[]', -- JSON array: [{ name, roll_number, department }]
+  photos TEXT DEFAULT '[]',            -- JSON array of image URLs
+  created_by TEXT DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_hackathons_date ON hackathons(event_date);
+
+-- 15. Placements (Individual records; auto-computes Highest, Average, MNC, Companies)
+CREATE TABLE IF NOT EXISTS placements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  student_name TEXT NOT NULL,
+  roll_number TEXT NOT NULL COLLATE NOCASE,
+  department TEXT NOT NULL DEFAULT 'CSE',
+  company TEXT NOT NULL,
+  is_mnc INTEGER NOT NULL DEFAULT 1,   -- 1 = MNC, 0 = Non-MNC / Startup
+  package_lpa REAL NOT NULL DEFAULT 0, -- CTC in LPA
+  role_title TEXT DEFAULT '',
+  batch_year INTEGER NOT NULL DEFAULT 2026,
+  offer_date TEXT NOT NULL DEFAULT (date('now')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_placements_date ON placements(offer_date);
+CREATE INDEX IF NOT EXISTS idx_placements_batch ON placements(batch_year);
+
+-- 16. Student Achievements (All categories + Verification & Grace Marks Register fields)
+CREATE TABLE IF NOT EXISTS achievements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  student_name TEXT NOT NULL,
+  roll_number TEXT NOT NULL DEFAULT '' COLLATE NOCASE,
+  department TEXT DEFAULT '',
+  program TEXT DEFAULT '',            -- e.g. '2nd CSE-A'
+  category TEXT NOT NULL DEFAULT 'Technical',
+  title TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  achievement_date TEXT NOT NULL DEFAULT '', -- YYYY-MM-DD (blank -> Unknown / needs review)
+  month_label TEXT DEFAULT '',        -- e.g. 'Jul', 'Aug', or 'Unknown'
+  academic_year TEXT DEFAULT '',      -- e.g. '2026-2027'
+  grace_marks REAL NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'needs_confirmation')),
+  source TEXT DEFAULT '',             -- e.g. 'GRACE MARKS 2025-2026 (ODD SEMESTER).xlsx'
+  is_major INTEGER NOT NULL DEFAULT 0, -- 1 = Highlighted in Student Affairs Major Achievements
+  photo_url TEXT DEFAULT '',
+  created_by TEXT DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_achievements_date ON achievements(achievement_date);
+
+-- 17. Grace Marks Rules (Super Admin / Council Head configurable formula)
+CREATE TABLE IF NOT EXISTS grace_rules (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,          -- e.g. 'event_attend', 'event_organize', 'hackathon_win'
+  title TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  marks REAL NOT NULL DEFAULT 1,
+  max_per_sem REAL NOT NULL DEFAULT 10,
+  active INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 18. Grace Marks Awards (Approved / Manual / Auto-calculated student grace marks)
+CREATE TABLE IF NOT EXISTS grace_awards (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  roll_number TEXT NOT NULL COLLATE NOCASE,
+  student_name TEXT NOT NULL,
+  department TEXT DEFAULT '',
+  semester_label TEXT NOT NULL,       -- e.g. 'Odd 2026' or 'Even 2026'
+  rule_code TEXT DEFAULT 'manual',
+  reason TEXT NOT NULL,
+  marks REAL NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('pending', 'approved', 'rejected')),
+  awarded_by TEXT DEFAULT '',
+  awarded_date TEXT NOT NULL DEFAULT (date('now')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_grace_awards_sem ON grace_awards(semester_label);
+CREATE INDEX IF NOT EXISTS idx_grace_awards_roll ON grace_awards(roll_number);
+
+-- 19. Corrections Log (Audit trail for duplicate decisions, edits, slide point changes)
+CREATE TABLE IF NOT EXISTS corrections_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  correction_type TEXT NOT NULL DEFAULT 'Duplicate entry decision',
+  related_item TEXT DEFAULT '',
+  note TEXT NOT NULL,
+  created_by TEXT DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 20. Reporting Progress Checklist (Student Affairs deliverables tracker)
+CREATE TABLE IF NOT EXISTS report_tasks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'Not started' CHECK (status IN ('Not started', 'In progress', 'Ready')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 21. Club Notifications (Event approval/rejection alerts with review notes)
+CREATE TABLE IF NOT EXISTS club_notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  club_id INTEGER NOT NULL,
+  event_id INTEGER DEFAULT NULL,
+  type TEXT NOT NULL DEFAULT 'info' CHECK (type IN ('approved', 'rejected', 'info')),
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  is_read INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE,
+  FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_club_notif_club ON club_notifications(club_id, is_read);
+
+-- 22. Student Notifications (Grace marks updates & campus alerts by roll number)
+CREATE TABLE IF NOT EXISTS student_notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  roll_number TEXT NOT NULL COLLATE NOCASE,
+  student_name TEXT NOT NULL DEFAULT '',
+  type TEXT NOT NULL DEFAULT 'grace_awarded',
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  marks REAL NOT NULL DEFAULT 0,
+  semester_label TEXT DEFAULT '',
+  is_read INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_student_notif_roll ON student_notifications(roll_number);

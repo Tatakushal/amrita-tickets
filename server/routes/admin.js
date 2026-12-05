@@ -370,18 +370,114 @@ router.patch('/clubs/:id', (req, res) => {
 
 /**
  * GET /api/admin/events
+ * Returns full event details including club info, venue info, organizers, and faculty advisors.
  */
 router.get('/events', (_req, res) => {
   const events = db.all(
-    `SELECT e.*, c.name AS club_name, v.name AS venue_name,
-       (SELECT COUNT(*) FROM tickets t WHERE t.event_id = e.id AND t.status != 'cancelled') AS booked_count,
-       (SELECT COUNT(*) FROM tickets t WHERE t.event_id = e.id AND t.status = 'checked_in') AS checked_in_count
+    `SELECT e.*,
+            c.name AS club_name, c.contact_email AS club_email, c.category AS club_category,
+            c.contact_phone AS club_phone, c.faculty_advisor AS club_faculty_advisor,
+            v.name AS venue_name, v.location AS venue_location, v.capacity AS venue_capacity,
+            (SELECT COUNT(*) FROM tickets t WHERE t.event_id = e.id AND t.status != 'cancelled') AS booked_count,
+            (SELECT COUNT(*) FROM tickets t WHERE t.event_id = e.id AND t.status = 'checked_in') AS checked_in_count
      FROM events e
      JOIN clubs c ON c.id = e.club_id
      JOIN venues v ON v.id = e.venue_id
-     ORDER BY e.event_date DESC`
+     ORDER BY CASE WHEN e.status = 'pending' THEN 0 ELSE 1 END, e.created_at DESC`
   );
-  res.json({ events });
+
+  const enriched = events.map((ev) => {
+    const organizers = db.all(
+      `SELECT m.name, m.roll_number, m.designation, eo.role_in_event AS event_role
+       FROM event_organizers eo
+       JOIN club_members m ON m.id = eo.club_member_id
+       WHERE eo.event_id = ?`,
+      [ev.id]
+    );
+    const advisors = db.all(
+      `SELECT name, designation, department, email, phone FROM club_advisors WHERE club_id = ?`,
+      [ev.club_id]
+    );
+    return { ...ev, organizers, advisors };
+  });
+
+  res.json({ events: enriched });
+});
+
+/**
+ * POST /api/admin/events/:id/review
+ * Super Admin accepts (publishes) or rejects (cancels) a club event.
+ * - Accept: publishes the event & sends an approval notification to the club.
+ * - Reject: requires a written reason in `note` & sends a rejection notification with the reason to the club.
+ */
+router.post('/events/:id/review', (req, res) => {
+  const eventId = Number(req.params.id);
+  const event = db.get(
+    `SELECT e.*, c.name AS club_name, c.contact_email AS club_email
+     FROM events e JOIN clubs c ON c.id = e.club_id
+     WHERE e.id = ?`,
+    [eventId]
+  );
+  if (!event) return res.status(404).json({ error: 'Event not found.' });
+
+  const { decision, note = '' } = req.body || {};
+  if (!['accept', 'reject'].includes(decision)) {
+    return res.status(400).json({ error: 'Decision must be "accept" or "reject".' });
+  }
+
+  const cleanNote = String(note || '').trim();
+  if (decision === 'reject' && !cleanNote) {
+    return res.status(400).json({ error: 'Please write a reason in the notes before rejecting an event.' });
+  }
+
+  const nextStatus = decision === 'accept' ? 'published' : 'cancelled';
+  const finalNote = cleanNote || (decision === 'accept' ? 'Approved by Super Admin' : '');
+  const reviewer = `${req.auth.name} (Super Admin)`;
+
+  db.run(
+    `UPDATE events
+     SET status = ?, review_note = ?, reviewed_by = ?, updated_at = datetime('now')
+     WHERE id = ?`,
+    [nextStatus, finalNote, reviewer, eventId]
+  );
+
+  // Create persistent notification for the respective club
+  const notifType = decision === 'accept' ? 'approved' : 'rejected';
+  const notifTitle =
+    decision === 'accept'
+      ? `Event Approved: ${event.title}`
+      : `Event Not Approved: ${event.title}`;
+  const notifMessage =
+    decision === 'accept'
+      ? `Your event "${event.title}" (${event.event_date}) has been accepted and published live by ${reviewer}.${cleanNote ? ` Note: ${cleanNote}` : ''}`
+      : `Your event "${event.title}" (${event.event_date}) was not approved by ${reviewer}. Reason: ${cleanNote}`;
+
+  db.run(
+    `INSERT INTO club_notifications (club_id, event_id, type, title, message, created_by)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [event.club_id, eventId, notifType, notifTitle, notifMessage, reviewer]
+  );
+
+  const io = req.app.get('io');
+  if (io) {
+    io.to(`event:${eventId}`).emit('event:updated', { eventId, type: 'admin_review', status: nextStatus });
+    io.emit('events:changed', { eventId, status: nextStatus });
+    io.emit(`club:notification:${event.club_id}`, {
+      eventId,
+      type: notifType,
+      title: notifTitle,
+      message: notifMessage,
+    });
+  }
+
+  res.json({
+    ok: true,
+    status: nextStatus,
+    message:
+      decision === 'accept'
+        ? `Event "${event.title}" accepted & published! ${event.club_name} has been notified.`
+        : `Event "${event.title}" rejected. ${event.club_name} has been notified with your reason.`,
+  });
 });
 
 /**

@@ -102,6 +102,22 @@ function applySchemaAndMigrations() {
     dirty = true;
   }
 
+  const achCols = all('PRAGMA table_info(achievements)').map((c) => c.name);
+  const achMigrations = [
+    ['program', "ALTER TABLE achievements ADD COLUMN program TEXT DEFAULT ''"],
+    ['month_label', "ALTER TABLE achievements ADD COLUMN month_label TEXT DEFAULT ''"],
+    ['academic_year', "ALTER TABLE achievements ADD COLUMN academic_year TEXT DEFAULT ''"],
+    ['grace_marks', "ALTER TABLE achievements ADD COLUMN grace_marks REAL NOT NULL DEFAULT 0"],
+    ['status', "ALTER TABLE achievements ADD COLUMN status TEXT NOT NULL DEFAULT 'confirmed'"],
+    ['source', "ALTER TABLE achievements ADD COLUMN source TEXT DEFAULT ''"],
+  ];
+  for (const [col, stmt] of achMigrations) {
+    if (!achCols.includes(col)) {
+      sqlDb.run(stmt);
+      dirty = true;
+    }
+  }
+
   const seatsMeta = get("SELECT sql FROM sqlite_master WHERE type='table' AND name='seats'");
   if (seatsMeta?.sql && !seatsMeta.sql.includes("'faculty'")) {
     sqlDb.exec(`
@@ -149,6 +165,22 @@ function applySchemaAndMigrations() {
       `INSERT OR IGNORE INTO platform_settings (key, value) VALUES (?, ?)`,
       [key, String(val)]
     );
+  }
+
+  // Grace marks rules are defined directly by Super Admin / Student Council Head (no dummy/default rows seeded).
+
+  // Seed default Student Affairs reporting checklist tasks if empty
+  const taskCnt = get('SELECT COUNT(*) AS cnt FROM report_tasks')?.cnt || 0;
+  if (taskCnt === 0) {
+    const defaultTasks = [
+      '2026–2027 Student Affairs achievements report',
+      'Registrar presentation',
+      'Monthly achievements summary',
+    ];
+    for (const t of defaultTasks) {
+      sqlDb.run(`INSERT INTO report_tasks (title, status) VALUES (?, 'Not started')`, [t]);
+    }
+    dirty = true;
   }
 }
 

@@ -1,5 +1,6 @@
 require('dotenv').config();
 const path = require('path');
+const crypto = require('crypto');
 
 /**
  * Central platform configuration with sensible defaults.
@@ -7,12 +8,29 @@ const path = require('path');
  * Super Admin Portal (stored in the `platform_settings` table).
  */
 const isVercel = Boolean(process.env.VERCEL);
+const isProduction = process.env.NODE_ENV === 'production' || isVercel;
+
+function resolveJwtSecret() {
+  if (process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 24) {
+    return process.env.JWT_SECRET;
+  }
+  if (isProduction) {
+    // Derive a deterministic strong secret from private deployment credentials if JWT_SECRET wasn't explicitly set
+    const seed = process.env.BLOB_READ_WRITE_TOKEN || process.env.VERCEL_PROJECT_ID || process.env.ADMIN_PASSWORD || '';
+    if (seed) {
+      console.warn('[SECURITY] JWT_SECRET env var not set; using derived production secret. Set JWT_SECRET in your deployment env vars.');
+      return crypto.createHash('sha256').update(`amrita-tickets-jwt:${seed}`).digest('hex');
+    }
+  }
+  return 'dev-amrita-tickets-secret-change-in-prod';
+}
 
 const config = {
   port: parseInt(process.env.PORT || '3000', 10),
   nodeEnv: process.env.NODE_ENV || 'development',
+  isProduction,
   appUrl: process.env.APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000'),
-  jwtSecret: process.env.JWT_SECRET || 'dev-amrita-tickets-secret-change-in-prod',
+  jwtSecret: resolveJwtSecret(),
   dbPath: isVercel
     ? '/tmp/amrita_tickets.sqlite'
     : path.resolve(process.cwd(), process.env.DB_PATH || './data/amrita_tickets.sqlite'),
@@ -32,6 +50,8 @@ const config = {
     max_group_size_default: '4',
     default_seating_policy: 'mixed', // mixed | gender_split_lr | venue_zones
     require_event_approval: 'true',  // Events queue as 'pending' for Student Council Head approval
+    campus_opening_year: '2022',     // Amrita Amaravati opening year
+    grace_marks_sem_cap: '10',       // Max total grace marks per student per semester (editable by Super Admin)
   },
 
   categories: ['Tech', 'Cultural', 'Workshop', 'Seminar', 'Sports', 'Fest'],

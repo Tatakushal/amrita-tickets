@@ -290,6 +290,12 @@
       document.querySelectorAll('.council-tab-panel').forEach((p) => p.classList.add('hidden'));
       btn.classList.add('active');
       document.getElementById(`council-tab-${btn.dataset.tab}`).classList.remove('hidden');
+      if (btn.dataset.tab === 'affairs') {
+        const frame = document.getElementById('council-affairs-iframe');
+        if (frame && !frame.getAttribute('src')) {
+          frame.setAttribute('src', frame.dataset.src);
+        }
+      }
     });
   });
 

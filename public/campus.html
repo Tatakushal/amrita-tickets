@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Campus Hub — Calendar, Placements &amp; Achievements</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark" data-brand-mark>A</span>
+        <span>
+          <span data-brand-name>Amrita Events</span>
+          <span class="brand-sub" data-college-name>Amrita Vishwa Vidyapeetham</span>
+        </span>
+      </a>
+      <nav class="nav-links">
+        <a href="/" class="nav-link">Discover Events</a>
+        <a href="/campus.html" class="nav-link active">Campus Hub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <span class="hero-badge">Amrita Amaravati &middot; Est. 2022</span>
+      <h1>Campus Calendar, Placements, Hackathons &amp; Achievements.</h1>
+      <p>
+        Explore campus events with post-event reviews and photos, placement highlights, hackathon teams, and student milestones across every semester.
+      </p>
+    </section>
+
+    <div class="tabs">
+      <button class="tab-btn pub-tab-btn active" data-tab="calendar">Events &amp; Hackathons Calendar</button>
+      <button class="tab-btn pub-tab-btn" data-tab="placements">Placements Highlights</button>
+      <button class="tab-btn pub-tab-btn" data-tab="hackathons">Hackathons</button>
+      <button class="tab-btn pub-tab-btn" data-tab="achievements">Student Achievements</button>
+      <button class="tab-btn pub-tab-btn" data-tab="updates">My Grace Marks Updates</button>
+    </div>
+
+    <!-- TAB 1: Calendar -->
+    <section id="pub-tab-calendar" class="pub-tab-panel">
+      <div class="card">
+        <div class="cal-header-bar">
+          <div class="flex-gap">
+            <button type="button" id="pub-cal-prev" class="btn btn-secondary btn-sm">&larr; Prev</button>
+            <h3 id="pub-cal-month" style="margin:0;min-width:170px;text-align:center;">Month Year</h3>
+            <button type="button" id="pub-cal-next" class="btn btn-secondary btn-sm">Next &rarr;</button>
+            <button type="button" id="pub-cal-today" class="btn btn-secondary btn-sm">Today</button>
+          </div>
+          <div class="flex-gap">
+            <span class="pill pill-primary">Campus Event</span>
+            <span class="pill pill-success">Hackathon</span>
+            <button type="button" id="pub-cal-toggle" class="btn btn-secondary btn-sm">List View</button>
+          </div>
+        </div>
+        <div id="pub-cal-grid"></div>
+        <div id="pub-cal-list" class="hidden"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Placements -->
+    <section id="pub-tab-placements" class="pub-tab-panel hidden">
+      <div id="pub-placements-kpis" class="kpi-grid"></div>
+      <div class="card" style="margin-bottom:20px;">
+        <h3 style="margin-top:0;">Recruiting Companies</h3>
+        <div id="pub-companies-chips" class="flex-gap"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">Placement Highlights</h3>
+        <div id="pub-placements-table" class="table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Hackathons -->
+    <section id="pub-tab-hackathons" class="pub-tab-panel hidden">
+      <div id="pub-hackathons-list"></div>
+    </section>
+
+    <!-- TAB 4: Achievements -->
+    <section id="pub-tab-achievements" class="pub-tab-panel hidden">
+      <div class="card">
+        <div class="flex-between" style="margin-bottom:12px;">
+          <h3 style="margin:0;">Student Achievements</h3>
+          <select id="pub-ach-filter" style="max-width:220px;">
+            <option value="">All Categories</option>
+            <option value="Placement">Placement</option>
+            <option value="Hackathon">Hackathon</option>
+            <option value="Technical / Paper">Technical / Paper</option>
+            <option value="Sports">Sports</option>
+            <option value="Cultural">Cultural</option>
+            <option value="Leadership / Club">Leadership / Club</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div id="pub-achievements-table" class="table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: My Grace Marks Updates -->
+    <section id="pub-tab-updates" class="pub-tab-panel hidden">
+      <div class="card">
+        <h3 style="margin-top:0;">Check My Grace Marks &amp; Updates</h3>
+        <p class="muted" style="font-size:0.86rem;margin-top:0;">
+          Enter your Amrita roll number or college email to view all grace marks awarded to you and recent Student Affairs updates.
+        </p>
+        <form id="pub-grace-lookup-form" class="flex-gap" style="margin-bottom:16px;">
+          <input id="pub-grace-query" type="text" required placeholder="e.g. AV.SC.U4CSE22001 or student@amrita.edu" style="flex:1;max-width:380px;" />
+          <button type="submit" class="btn btn-primary">Check Updates</button>
+        </form>
+        <div id="pub-grace-results"></div>
+      </div>
+    </section>
+
+    <footer style="margin-top:56px;padding-top:18px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;font-size:0.8rem;" class="muted">
+      <span>&copy; <span data-college-name>Amrita Vishwa Vidyapeetham</span></span>
+      <a href="/staff.html" style="color:var(--text-muted);opacity:0.75;">Organizer / Staff Portal</a>
+    </footer>
+  </main>
+
+  <!-- Public Detail Modal (Event Review & Photos or Hackathon Info) -->
+  <div id="pub-detail-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:640px;">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <h3 id="pub-modal-title" style="margin:0;">Details</h3>
+        <button type="button" id="close-pub-modal" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+      <div id="pub-modal-body"></div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/campus.js"></script>
+</body>
+</html>

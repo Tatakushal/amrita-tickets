@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amrita Amaravati — Student Affairs Workspace</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/affairs.css" />
+</head>
+<body class="sa-body">
+
+  <!-- AUTH GATE -->
+  <section id="affairs-auth-view" class="sa-auth-shell">
+    <div class="sa-auth-card">
+      <div class="sa-eyebrow">Amrita Vishwa Vidyapeetham &middot; Amaravati</div>
+      <h2 style="margin:4px 0 6px;">Student Affairs Workspace</h2>
+      <p class="muted" style="font-size:0.86rem;margin-top:0;">
+        Sign in as <strong>Super Admin / Student Council Head</strong> (full edit &amp; verification access) or <strong>Student Council Member</strong> (view-only access).
+      </p>
+      <form id="affairs-login-form">
+        <div class="form-group">
+          <label>Role</label>
+          <select name="role">
+            <option value="super_admin">Super Admin / Student Council Head</option>
+            <option value="council">Student Council Member</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input name="email" type="email" required placeholder="admin@amrita.edu" />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input name="password" type="password" required placeholder="••••••••" />
+        </div>
+        <button type="submit" class="sa-btn sa-btn-primary" style="width:100%;padding:10px;">Sign In</button>
+      </form>
+      <div style="margin-top:14px;text-align:center;font-size:0.82rem;">
+        <a href="/campus.html" style="color:var(--sa-accent);">View Public Campus Showcase &rarr;</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN SIDEBAR WORKSPACE -->
+  <div id="affairs-app-view" class="sa-layout hidden">
+    <!-- Left Maroon Sidebar -->
+    <aside id="sa-sidebar" class="sa-sidebar">
+      <div class="sa-brand">
+        <div class="sa-brand-title">AMRITA</div>
+        <div style="font-size:0.65rem;letter-spacing:0.14em;opacity:0.85;">VISHWA VIDYAPEETHAM</div>
+        <div class="sa-brand-sub">Amaravati &middot; Student Affairs</div>
+      </div>
+
+      <div class="sa-nav-label">Workspace</div>
+      <button class="sa-nav-btn active" data-tab="overview"><span>Overview</span></button>
+      <button class="sa-nav-btn" data-tab="achievements">
+        <span>Achievements</span>
+        <span id="nav-count-ach" class="sa-nav-count">0</span>
+      </button>
+      <button class="sa-nav-btn" data-tab="verification">
+        <span>Verification</span>
+        <span id="nav-count-ver" class="sa-nav-count warn">0</span>
+      </button>
+      <button class="sa-nav-btn" data-tab="reports"><span>Reports &amp; slides</span></button>
+      <button class="sa-nav-btn" data-tab="corrections"><span>Corrections</span></button>
+      <button class="sa-nav-btn" data-tab="formats"><span>Reusable formats</span></button>
+
+      <div class="sa-nav-label" style="margin-top:10px;">Campus Modules</div>
+      <button class="sa-nav-btn" data-tab="calendar"><span>Calendar &amp; reviews</span></button>
+      <button class="sa-nav-btn" data-tab="placements"><span>Placements</span></button>
+      <button class="sa-nav-btn" data-tab="hackathons"><span>Hackathons</span></button>
+      <button class="sa-nav-btn" data-tab="grace"><span>Grace marks engine</span></button>
+
+      <div class="sa-sidebar-footer">
+        <div class="sa-period-card">
+          <div class="sa-period-label">&bull; Active Reporting Period</div>
+          <div id="sidebar-ay-val" class="sa-period-val">2026–2027</div>
+          <div style="font-size:0.75rem;opacity:0.75;">Amrita Amaravati (Est. 2022)</div>
+        </div>
+        <div class="sa-sidebar-links">
+          <a href="/campus.html">Public Campus Hub &rarr;</a>
+          <a href="/council.html">Student Council Portal</a>
+          <a href="/admin.html">Super Admin Console</a>
+          <button id="btn-logout" type="button" class="sa-nav-btn" style="margin-top:6px;padding:7px 10px;font-size:0.8rem;border-color:rgba(255,255,255,0.2);">Sign Out</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Right Workspace -->
+    <div class="sa-main">
+      <!-- Top Bar -->
+      <header class="sa-topbar no-print">
+        <div class="flex-gap">
+          <button type="button" id="sa-mobile-menu" class="sa-btn sa-btn-sm sa-mobile-toggle">Menu</button>
+          <div class="sa-breadcrumb">
+            Student Affairs &nbsp;/&nbsp; <strong id="sa-breadcrumb-cur">Overview</strong>
+          </div>
+          <span id="affairs-user-badge"></span>
+        </div>
+        <div class="sa-topbar-right">
+          <label style="font-size:0.8rem;color:var(--sa-muted);white-space:nowrap;">Academic year</label>
+          <select id="global-ay-select">
+            <option value="all">All Years (2022–Present)</option>
+            <option value="2026-2027" selected>2026–2027</option>
+            <option value="2025-2026">2025–2026</option>
+            <option value="2024-2025">2024–2025</option>
+            <option value="2023-2024">2023–2024</option>
+            <option value="2022-2023">2022–2023</option>
+          </select>
+          <button type="button" id="btn-top-add-ach" class="sa-btn sa-btn-primary editor-only">+ Add achievement</button>
+        </div>
+      </header>
+
+      <main class="sa-content">
+
+        <!-- =================================================================
+             VIEW 1: OVERVIEW
+             ================================================================= -->
+        <section id="sa-tab-overview" class="sa-tab-panel">
+          <div class="sa-page-head">
+            <div>
+              <div class="sa-eyebrow">Student Affairs &middot; Reporting Workspace</div>
+              <h1>Achievements, clearly accounted for.</h1>
+              <p>Track evidence, resolve gaps, and prepare accurate updates for Amrita Amaravati.</p>
+            </div>
+            <div class="flex-gap editor-only">
+              <button type="button" id="btn-ov-import" class="sa-btn">Import records</button>
+              <button type="button" id="btn-ov-add" class="sa-btn sa-btn-primary">+ Add achievement</button>
+            </div>
+          </div>
+
+          <div class="sa-notice-banner">
+            <div>
+              <strong>Keep evidence and assumptions separate.</strong>
+              <span class="muted"> Only confirmed records are counted in presentation totals. Unknown dates and details stay visible for follow-up.</span>
+            </div>
+            <button type="button" id="btn-ov-review" class="sa-btn sa-btn-sm" style="color:var(--sa-accent);border-color:#e4bfd0;">
+              Review items <strong id="ov-review-count">0</strong>
+            </button>
+          </div>
+
+          <div class="sa-kpi-grid">
+            <div class="sa-kpi-card">
+              <div class="sa-kpi-top"><span>Confirmed achievements</span><span class="sa-badge sa-badge-ok">Verified</span></div>
+              <div id="kpi-confirmed" class="sa-kpi-num">0</div>
+              <div class="sa-kpi-sub">Included in verified summaries</div>
+            </div>
+            <div class="sa-kpi-card">
+              <div class="sa-kpi-top"><span>Needs review</span><span class="sa-badge sa-badge-warn">Queue</span></div>
+              <div id="kpi-needs-review" class="sa-kpi-num">0</div>
+              <div class="sa-kpi-sub">Missing details or confirmation</div>
+            </div>
+            <div class="sa-kpi-card">
+              <div class="sa-kpi-top"><span>Students represented</span><span class="sa-badge sa-badge-info">Unique</span></div>
+              <div id="kpi-students-rep" class="sa-kpi-num">0</div>
+              <div class="sa-kpi-sub">Unique named students</div>
+            </div>
+            <div class="sa-kpi-card">
+              <div class="sa-kpi-top"><span>Possible duplicates</span><span class="sa-badge sa-badge-dup">Check</span></div>
+              <div id="kpi-duplicates" class="sa-kpi-num">0</div>
+              <div class="sa-kpi-sub">Flagged for human review</div>
+            </div>
+          </div>
+
+          <div class="sa-two-col">
+            <div class="sa-card">
+              <div class="flex-between" style="margin-bottom:10px;">
+                <div>
+                  <h3 style="margin:0;">By category</h3>
+                  <div id="ov-cat-sub" class="muted" style="font-size:0.78rem;">Confirmed achievements</div>
+                </div>
+              </div>
+              <div id="ov-category-bars"></div>
+            </div>
+
+            <div class="sa-card">
+              <div class="flex-between" style="margin-bottom:10px;">
+                <div>
+                  <h3 style="margin:0;">Monthly activity</h3>
+                  <div class="muted" style="font-size:0.78rem;">Confirmed records by achievement month (Jul–Jun)</div>
+                </div>
+                <span id="ov-month-pill" class="sa-badge sa-badge-info">2026–2027</span>
+              </div>
+              <div id="ov-monthly-chart" class="sa-month-chart"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================
+             VIEW 2: ACHIEVEMENT REGISTER
+             ================================================================= -->
+        <section id="sa-tab-achievements" class="sa-tab-panel hidden">
+          <div class="sa-page-head">
+            <div>
+              <div class="sa-eyebrow">Records &middot; Search &amp; Organize</div>
+              <h1>Achievement register</h1>
+              <p>Add evidence-backed records, filter the register, and export your working data.</p>
+            </div>
+            <div class="flex-gap editor-only">
+              <button type="button" id="btn-reg-import" class="sa-btn">Import CSV / JSON</button>
+              <button type="button" id="btn-reg-add" class="sa-btn sa-btn-primary">+ Add achievement</button>
+            </div>
+          </div>
+
+          <div class="sa-filter-bar">
+            <input id="reg-search" type="search" placeholder="Search title, student, roll no, source..." style="flex:1;min-width:200px;" />
+            <select id="reg-filter-ay">
+              <option value="">All academic years</option>
+              <option value="2026-2027">2026-2027</option>
+              <option value="2025-2026">2025-2026</option>
+              <option value="2024-2025">2024-2025</option>
+              <option value="2023-2024">2023-2024</option>
+              <option value="2022-2023">2022-2023</option>
+              <option value="Unknown">Unknown</option>
+            </select>
+            <select id="reg-filter-cat"><option value="">All categories</option></select>
+            <select id="reg-filter-status">
+              <option value="">All statuses</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="needs_confirmation">Needs confirmation</option>
+            </select>
+            <select id="reg-filter-month">
+              <option value="">All months</option>
+              <option>Jul</option><option>Aug</option><option>Sep</option><option>Oct</option>
+              <option>Nov</option><option>Dec</option><option>Jan</option><option>Feb</option>
+              <option>Mar</option><option>Apr</option><option>May</option><option>Jun</option>
+              <option>Unknown</option>
+            </select>
+            <button type="button" id="btn-export-reg-csv" class="sa-btn sa-btn-sm">CSV</button>
+            <button type="button" id="btn-export-reg-json" class="sa-btn sa-btn-sm">Backup</button>
+          </div>
+
+          <div class="sa-card">
+            <div class="flex-between" style="margin-bottom:10px;">
+              <div>
+                <strong>All records</strong> <span id="reg-total-pill" class="sa-badge sa-badge-info">0</span>
+                <div class="muted" style="font-size:0.78rem;margin-top:2px;">Potential duplicates are flagged; records are never removed automatically.</div>
+              </div>
+            </div>
+            <div id="reg-table-wrap" class="sa-table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- =================================================================
+             VIEW 3: VERIFICATION QUEUE
+             ================================================================= -->
+        <section id="sa-tab-verification" class="sa-tab-panel hidden">
+          <div class="sa-page-head">
+            <div>
+              <div class="sa-eyebrow">Quality Check &middot; Before Sharing</div>
+              <h1>Verification queue</h1>
+              <p>Resolve missing month or year, validate sources, and confirm uncertain items.</p>
+            </div>
+            <button type="button" id="btn-export-review-csv" class="sa-btn">Export review list</button>
+          </div>
+
+          <div class="sa-card" style="margin-bottom:16px;">
+            <div class="flex-between">
+              <div class="flex-gap">
+                <span id="ver-queue-num" style="font-size:1.7rem;font-weight:800;color:var(--sa-warn-text);">0</span>
+                <div>
+                  <strong>Items requiring attention</strong>
+                  <div class="muted" style="font-size:0.8rem;">Missing details, unconfirmed records, and possible duplicates</div>
+                </div>
+              </div>
+              <div class="flex-gap" style="font-size:0.8rem;">
+                <span class="sa-badge sa-badge-warn">Missing information</span>
+                <span class="sa-badge sa-badge-dup">Possible duplicate</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="ver-queue-list"></div>
+        </section>
+
+        <!-- =================================================================
+             VIEW 4: REPORTS & SLIDES + OFFICIAL STUDENT AFFAIRS REPORT
+             ================================================================= -->
+        <section id="sa-tab-reports" class="sa-tab-panel hidden">
+          <div class="sa-page-head no-print">
+            <div>
+              <div class="sa-eyebrow">Reporting &middot; Presentation Ready</div>
+              <h1>Reports &amp; slide content</h1>
+              <p>Generate concise talking points from confirmed records, track report preparation, and print official Student Affairs reports.</p>
+            </div>
+            <button type="button" id="btn-copy-slides" class="sa-btn sa-btn-primary">Copy slide content</button>
+          </div>
+
+          <div class="sa-two-col no-print" style="margin-bottom:20px;">
+            <!-- Reporting Progress Checklist -->
+            <div class="sa-card">
+              <h3 style="margin:0 0 4px;">Reporting progress</h3>
+              <p class="muted" style="font-size:0.8rem;margin:0 0 14px;">Update each report when a draft is prepared.</p>
+              <div id="report-tasks-list"></div>
+              <form id="add-report-task-form" class="flex-gap editor-only" style="margin-top:12px;">
+                <input name="title" placeholder="Add a report or presentation..." required style="flex:1;padding:8px 10px;border:1px solid var(--sa-border);border-radius:8px;" />
+                <button type="submit" class="sa-btn">+ Add</button>
+              </form>
+            </div>
+
+            <!-- Presentation Talking Points -->
+            <div class="sa-card">
+              <div class="flex-between" style="margin-bottom:8px;">
+                <div>
+                  <h3 style="margin:0;">Presentation talking points</h3>
+                  <div class="muted" style="font-size:0.78rem;">Generated from confirmed records only.</div>
+                </div>
+                <span class="sa-badge sa-badge-ok">Verified Only</span>
+              </div>
+              <div id="talking-points-box" class="sa-talking-box"></div>
+              <button type="button" id="btn-download-talking" class="sa-btn sa-btn-sm">Download text</button>
+            </div>
+          </div>
+
+          <!-- Student-wise summary -->
+          <div class="sa-card no-print" style="margin-bottom:22px;">
+            <div class="flex-between" style="margin-bottom:12px;">
+              <div>
+                <h3 style="margin:0;">Student-wise summary</h3>
+                <div class="muted" style="font-size:0.78rem;">Records grouped by student name; no names are inferred.</div>
+              </div>
+              <input id="student-summary-search" type="search" placeholder="Find a student..." style="padding:7px 11px;border:1px solid var(--sa-border);border-radius:8px;max-width:220px;" />
+            </div>
+            <div id="student-summary-table" class="sa-table-wrap"></div>
+          </div>
+
+          <!-- Official Printable / CSV Student Affairs Report -->
+          <div class="sa-card no-print" style="margin-bottom:16px;">
+            <div class="flex-between">
+              <div class="flex-gap">
+                <div>
+                  <label style="font-size:0.74rem;font-weight:700;display:block;color:var(--sa-muted);">Report Scope</label>
+                  <select id="rep-period" style="padding:7px 10px;border:1px solid var(--sa-border);border-radius:8px;">
+                    <option value="all">Since Campus Opening (2022 – Present)</option>
+                    <option value="year">Yearly (Academic Year)</option>
+                    <option value="semester">Semester-Wise</option>
+                  </select>
+                </div>
+                <div id="rep-sem-wrap" class="hidden">
+                  <label style="font-size:0.74rem;font-weight:700;display:block;color:var(--sa-muted);">Semester</label>
+                  <select id="rep-sem-type" style="padding:7px 10px;border:1px solid var(--sa-border);border-radius:8px;">
+                    <option value="odd">Odd Sem (Jun – Sep)</option>
+                    <option value="even">Even Sem (Dec – Apr)</option>
+                  </select>
+                </div>
+                <div id="rep-year-wrap" class="hidden">
+                  <label style="font-size:0.74rem;font-weight:700;display:block;color:var(--sa-muted);">Year</label>
+                  <select id="rep-year" style="padding:7px 10px;border:1px solid var(--sa-border);border-radius:8px;"></select>
+                </div>
+              </div>
+              <div class="flex-gap">
+                <button type="button" id="btn-gen-report" class="sa-btn sa-btn-primary">Generate Official Report</button>
+                <button type="button" id="btn-print-report" class="sa-btn">Print / Save PDF</button>
+                <a id="btn-csv-report" href="#" class="sa-btn">Export CSV</a>
+              </div>
+            </div>
+          </div>
+
+          <div id="report-preview" class="report-sheet"></div>
+        </section>
+
+        <!-- =================================================================
+             VIEW 5: CORRECTIONS LOG (AUDIT TRAIL)
+             ================================================================= -->
+        <section id="sa-tab-corrections" class="sa-tab-panel hidden">
+          <div class="sa-page-head">
+            <div>
+              <div class="sa-eyebrow">Audit Trail &middot; Changes</div>
+              <h1>Corrections log</h1>
+              <p>Record duplicate decisions, corrected information, and slide point changes.</p>
+            </div>
+          </div>
+
+          <div class="sa-two-col">
+            <div class="sa-card editor-only">
+              <h3 style="margin:0 0 4px;">Record a correction</h3>
+              <p class="muted" style="font-size:0.8rem;margin:0 0 14px;">Keep a short note of what changed and why.</p>
+              <form id="add-correction-form">
+                <div class="form-group">
+                  <label>Correction type</label>
+                  <select name="correction_type">
+                    <option>Duplicate entry decision</option>
+                    <option>Date or detail correction</option>
+                    <option>Grace marks adjustment</option>
+                    <option>Slide point edit</option>
+                    <option>Other audit note</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Related record or report</label>
+                  <input name="related_item" placeholder="Record title or report name (optional)" />
+                </div>
+                <div class="form-group">
+                  <label>Correction note *</label>
+                  <textarea name="note" rows="4" required placeholder="Describe the correction and its reason..."></textarea>
+                </div>
+                <button type="submit" class="sa-btn sa-btn-primary" style="width:100%;">Save correction</button>
+              </form>
+            </div>
+
+            <div class="sa-card">
+              <div class="flex-between" style="margin-bottom:12px;">
+                <div>
+                  <h3 style="margin:0;">Correction history</h3>
+                  <div class="muted" style="font-size:0.78rem;">Notes recorded in this workspace.</div>
+                </div>
+                <button type="button" id="btn-clear-corrections" class="sa-btn sa-btn-sm sa-btn-danger editor-only">Clear log</button>
+              </div>
+              <div id="corrections-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================
+             VIEW 6: REUSABLE FORMATS (CSV TEMPLATES)
+             ================================================================= -->
+        <section id="sa-tab-formats" class="sa-tab-panel hidden">
+          <div class="sa-page-head">
+            <div>
+              <div class="sa-eyebrow">Templates &middot; Standard Imports</div>
+              <h1>Reusable formats</h1>
+              <p>Download clean CSV templates so clubs, faculty, and coordinators submit data in the exact structure.</p>
+            </div>
+          </div>
+          <div class="sa-two-col">
+            <div class="sa-card">
+              <h3 style="margin-top:0;">Achievement &amp; Grace Marks Register CSV</h3>
+              <p class="muted" style="font-size:0.85rem;">Columns: Student Name, Roll Number, Program, Category, Title, Date (YYYY-MM-DD), Academic Year, Grace Marks, Status, Source.</p>
+              <button type="button" class="sa-btn sa-btn-primary btn-dl-template" data-tpl="achievements">Download Achievements Template (.csv)</button>
+            </div>
+            <div class="sa-card">
+              <h3 style="margin-top:0;">Placements Bulk Upload CSV</h3>
+              <p class="muted" style="font-size:0.85rem;">Columns: Name, Roll No, Branch, Company, MNC (Yes/No), Package (LPA), Batch Year, Role, Offer Date.</p>
+              <button type="button" class="sa-btn sa-btn-primary btn-dl-template" data-tpl="placements">Download Placements Template (.csv)</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- =================================================================
+             VIEW 7: CALENDAR & EVENT REVIEWS
+             ================================================================= -->
+        <section id="sa-tab-calendar" class="sa-tab-panel hidden">
+          <div class="sa-page-head">
+            <div>
+              <div class="sa-eyebrow">Campus Schedule &middot; Reviews &amp; Photos</div>
+              <h1>Events &amp; Hackathons Calendar</h1>
+              <p>Click any event to view or add post-event reviews and photos.</p>
+            </div>
+          </div>
+          <div class="sa-card">
+            <div class="cal-header-bar">
+              <div class="flex-gap">
+                <button type="button" id="cal-prev" class="sa-btn sa-btn-sm">&larr; Prev</button>
+                <h3 id="cal-month-label" style="margin:0;min-width:170px;text-align:center;">Month Year</h3>
+                <button type="button" id="cal-next" class="sa-btn sa-btn-sm">Next &rarr;</button>
+                <button type="button" id="cal-today" class="sa-btn sa-btn-sm">Today</button>
+              </div>
+              <div class="flex-gap">
+                <span class="pill pill-primary">Campus Event</span>
+                <span class="pill pill-success">Hackathon</span>
+                <button type="button" id="cal-toggle-view" class="sa-btn sa-btn-sm">List View</button>
+              </div>
+            </div>
+            <div id="cal-grid-wrap"></div>
+            <div id="cal-list-wrap" class="hidden"></div>
+          </div>
+        </section>
+
+        <!-- =================================================================
+             VIEW 8: PLACEMENTS
+             ================================================================= -->
+        <section id="sa-tab-placements" class="sa-tab-panel hidden">
+          <div class="sa-page-head">
+            <div>
+              <div class="sa-eyebrow">Career Outcomes &middot; Analytics</div>
+              <h1>Placements tracker</h1>
+              <p>Track highest package, average package, MNC offers, and total companies visited.</p>
+            </div>
+          </div>
+          <div id="placements-kpis" class="kpi-grid"></div>
+
+          <div class="sa-card editor-only" style="margin-bottom:18px;">
+            <h3 style="margin-top:0;">Add Placement Offer</h3>
+            <form id="add-placement-form">
+              <div class="form-row">
+                <div class="form-group"><label>Student Name *</label><input name="student_name" required placeholder="e.g. Ananya Sharma" /></div>
+                <div class="form-group"><label>Roll Number *</label><input name="roll_number" required placeholder="AV.SC.U4CSE22001" /></div>
+                <div class="form-group">
+                  <label>Branch *</label>
+                  <select name="department">
+                    <option value="CSE">CSE</option><option value="AIE">AIE</option><option value="AID">AID</option>
+                    <option value="ECE">ECE</option><option value="EEE">EEE</option><option value="BBA/MBA">BBA / MBA</option><option value="OTHER">Other</option>
+                  </select>
+                </div>
+                <div class="form-group"><label>Company *</label><input name="company" required placeholder="Microsoft / Cisco" /></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label>Package (LPA) *</label><input name="package_lpa" type="number" step="0.01" min="0" required /></div>
+                <div class="form-group"><label>Type</label><select name="is_mnc"><option value="true">MNC</option><option value="false">Startup / Domestic</option></select></div>
+                <div class="form-group"><label>Role</label><input name="role_title" placeholder="Software Engineer" /></div>
+                <div class="form-group"><label>Batch</label><input name="batch_year" type="number" min="2022" max="2035" value="2026" /></div>
+                <div class="form-group"><label>Offer Date</label><input name="offer_date" type="date" /></div>
+              </div>
+              <button type="submit" class="sa-btn sa-btn-primary">Save Placement</button>
+            </form>
+          </div>
+
+          <div class="sa-card editor-only" style="margin-bottom:18px;">
+            <div class="flex-between" style="margin-bottom:6px;">
+              <h3 style="margin:0;">Bulk CSV / Excel Import</h3>
+              <button type="button" id="btn-sample-placement-csv" class="sa-btn sa-btn-sm">Fill Sample</button>
+            </div>
+            <form id="bulk-placement-form">
+              <div class="form-group"><textarea id="bulk-placement-csv" name="csv_text" rows="3" placeholder="Name, Roll No, Branch, Company, MNC(Yes/No), LPA, Batch, Role, OfferDate"></textarea></div>
+              <button type="submit" class="sa-btn sa-btn-primary">Import Rows</button>
+            </form>
+          </div>
+
+          <div class="sa-card">
+            <div class="flex-between" style="margin-bottom:10px;">
+              <h3 style="margin:0;">Placement Records</h3>
+              <input id="placement-search" type="search" placeholder="Search..." style="padding:7px 10px;border:1px solid var(--sa-border);border-radius:8px;max-width:240px;" />
+            </div>
+            <div id="placements-table" class="sa-table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- =================================================================
+             VIEW 9: HACKATHONS
+             ================================================================= -->
+        <section id="sa-tab-hackathons" class="sa-tab-panel hidden">
+          <div class="sa-page-head">
+            <div>
+              <div class="sa-eyebrow">Innovation &middot; Teams &amp; Outcomes</div>
+              <h1>Hackathons</h1>
+              <p>Clear info about every hackathon, participating students, prizes, and event photos.</p>
+            </div>
+          </div>
+
+          <div class="sa-card editor-only" style="margin-bottom:18px;">
+            <h3 style="margin-top:0;">Add Hackathon</h3>
+            <form id="add-hackathon-form" enctype="multipart/form-data">
+              <div class="form-row">
+                <div class="form-group"><label>Title *</label><input name="title" required placeholder="Smart India Hackathon 2026" /></div>
+                <div class="form-group"><label>Organizer</label><input name="organizer" placeholder="Ministry of Education / ACM" /></div>
+                <div class="form-group"><label>Date *</label><input name="event_date" type="date" required /></div>
+                <div class="form-group"><label>Mode</label><select name="mode"><option>Offline</option><option>Online</option><option>Hybrid</option></select></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label>Scope</label><select name="scope"><option>Internal</option><option>External</option><option>National</option><option>International</option></select></div>
+                <div class="form-group"><label>Team Name</label><input name="team_name" /></div>
+                <div class="form-group"><label>Prize / Outcome</label><input name="prize" value="Participant" /></div>
+                <div class="form-group"><label>Project Title</label><input name="project_title" /></div>
+              </div>
+              <div class="form-group"><label>Summary</label><textarea name="summary" rows="2"></textarea></div>
+              <div class="form-group"><label>Participating Students (one per line: Name, Roll No, Branch)</label><textarea name="students_text" rows="3"></textarea></div>
+              <div class="form-row">
+                <div class="form-group"><label>Photos (up to 5)</label><input name="photo_files" type="file" accept="image/*" multiple /></div>
+                <div class="form-group"><label>Or Photo URLs</label><input name="photo_urls" placeholder="https://..." /></div>
+              </div>
+              <button type="submit" class="sa-btn sa-btn-primary">Save Hackathon</button>
+            </form>
+          </div>
+          <div id="hackathons-list"></div>
+        </section>
+
+        <!-- =================================================================
+             VIEW 10: GRACE MARKS ENGINE
+             ================================================================= -->
+        <section id="sa-tab-grace" class="sa-tab-panel hidden">
+          <div class="sa-page-head">
+            <div>
+              <div class="sa-eyebrow">Policy &middot; Auto-Calculation &amp; Awards</div>
+              <h1>Grace marks engine</h1>
+              <p>Super Admin / Student Council Head configures rules, runs the semester algorithm, and approves grace marks.</p>
+            </div>
+          </div>
+
+          <div class="sa-card" style="margin-bottom:18px;">
+            <div class="flex-between" style="margin-bottom:12px;">
+              <h3 style="margin:0;">Configurable Grace Rules &amp; Semester Cap</h3>
+              <form id="grace-cap-form" class="flex-gap editor-only">
+                <label style="font-size:0.82rem;font-weight:700;">Sem Cap:</label>
+                <input id="grace-sem-cap-input" type="number" step="0.5" min="0" max="50" style="width:76px;padding:6px 8px;border:1px solid var(--sa-border);border-radius:8px;" />
+                <button type="submit" class="sa-btn sa-btn-primary sa-btn-sm">Update Cap</button>
+              </form>
+            </div>
+            <div id="grace-rules-table" class="sa-table-wrap" style="margin-bottom:14px;"></div>
+            <form id="add-grace-rule-form" class="editor-only" style="padding-top:12px;border-top:1px solid var(--sa-border);">
+              <div class="form-row">
+                <div class="form-group"><label>New Rule / Reason *</label><input name="title" required placeholder="e.g. Seva / NSS Drive" /></div>
+                <div class="form-group"><label>Marks *</label><input name="marks" type="number" step="0.5" min="0.5" value="2" required /></div>
+                <div class="form-group"><label>Max / Sem</label><input name="max_per_sem" type="number" step="0.5" min="0.5" value="6" /></div>
+                <div class="form-group"><label>Description</label><input name="description" /></div>
+              </div>
+              <button type="submit" class="sa-btn sa-btn-sm">Add Rule</button>
+            </form>
+          </div>
+
+          <div class="sa-card" style="margin-bottom:18px;">
+            <div class="flex-between" style="margin-bottom:12px;">
+              <div>
+                <h3 style="margin:0;">Auto-Calculation Algorithm</h3>
+                <div class="muted" style="font-size:0.8rem;">Odd Sem (Jun–Sep) &middot; Even Sem (Dec–Apr)</div>
+              </div>
+              <div class="flex-gap">
+                <select id="grace-calc-sem" style="padding:7px 10px;border:1px solid var(--sa-border);border-radius:8px;">
+                  <option value="odd">Odd Sem (Jun – Sep)</option>
+                  <option value="even">Even Sem (Dec – Apr)</option>
+                </select>
+                <select id="grace-calc-year" style="padding:7px 10px;border:1px solid var(--sa-border);border-radius:8px;"></select>
+                <button type="button" id="btn-run-grace-calc" class="sa-btn sa-btn-primary sa-btn-sm">Run Algorithm</button>
+              </div>
+            </div>
+            <div id="grace-calc-summary" class="muted" style="font-size:0.84rem;margin-bottom:10px;"></div>
+            <div id="grace-calc-table" class="sa-table-wrap"></div>
+          </div>
+
+          <div class="sa-card editor-only" style="margin-bottom:18px;">
+            <h3 style="margin-top:0;">Manual Grace Marks Award</h3>
+            <form id="manual-grace-form">
+              <div class="form-row">
+                <div class="form-group"><label>Student Name *</label><input name="student_name" required /></div>
+                <div class="form-group"><label>Roll Number *</label><input name="roll_number" required /></div>
+                <div class="form-group"><label>Branch</label><input name="department" /></div>
+                <div class="form-group"><label>Semester *</label><input name="semester_label" id="manual-grace-sem" required placeholder="Odd 2026" /></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group" style="flex:2;"><label>Reason *</label><input name="reason" required /></div>
+                <div class="form-group"><label>Marks *</label><input name="marks" type="number" step="0.5" min="0.5" required /></div>
+              </div>
+              <button type="submit" class="sa-btn sa-btn-primary">Approve &amp; Award</button>
+            </form>
+          </div>
+
+          <div class="sa-card">
+            <h3 style="margin-top:0;">Approved Grace Marks Register</h3>
+            <div id="grace-awards-table" class="sa-table-wrap"></div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT ACHIEVEMENT -->
+  <div id="ach-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:640px;">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <h3 id="ach-modal-title" style="margin:0;">Add Achievement Record</h3>
+        <button type="button" id="close-ach-modal" class="sa-btn sa-btn-sm">Close</button>
+      </div>
+      <form id="ach-modal-form" enctype="multipart/form-data">
+        <input type="hidden" id="ach-edit-id" name="id" />
+        <div class="form-row">
+          <div class="form-group"><label>Student Name *</label><input id="ach-f-student" name="student_name" required /></div>
+          <div class="form-group"><label>Roll Number</label><input id="ach-f-roll" name="roll_number" placeholder="AV.SC.U4CSE24035" /></div>
+          <div class="form-group"><label>Program / Class</label><input id="ach-f-program" name="program" placeholder="e.g. 2nd CSE-A" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Category *</label><select id="ach-f-category" name="category"></select></div>
+          <div class="form-group"><label>Achievement Date</label><input id="ach-f-date" name="achievement_date" type="date" /></div>
+          <div class="form-group"><label>Academic Year</label><input id="ach-f-ay" name="academic_year" placeholder="2026-2027" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group" style="flex:2;"><label>Achievement Title *</label><input id="ach-f-title" name="title" required placeholder="e.g. Smart India Hackathon Winner" /></div>
+          <div class="form-group"><label>Grace Marks</label><input id="ach-f-grace" name="grace_marks" type="number" step="0.5" min="0" value="0" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Verification Status</label>
+            <select id="ach-f-status" name="status">
+              <option value="confirmed">Confirmed</option>
+              <option value="needs_confirmation">Needs confirmation</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Source File / Evidence</label><input id="ach-f-source" name="source" placeholder="e.g. GRACE MARKS 2025-2026.xlsx" /></div>
+        </div>
+        <div class="form-group"><label>Notes / Description</label><textarea id="ach-f-desc" name="description" rows="2"></textarea></div>
+        <div class="form-group">
+          <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;">
+            <input id="ach-f-major" name="is_major" type="checkbox" value="1" style="width:auto;" />
+            <span>Highlight as <strong>Major Achievement</strong></span>
+          </label>
+        </div>
+        <button type="submit" class="sa-btn sa-btn-primary" style="width:100%;">Save Record</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORT CSV / JSON ACHIEVEMENTS -->
+  <div id="import-ach-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:640px;">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <h3 style="margin:0;">Import Achievement / Grace Marks Records (CSV or JSON)</h3>
+        <button type="button" id="close-import-modal" class="sa-btn sa-btn-sm">Close</button>
+      </div>
+      <p class="muted" style="font-size:0.82rem;margin-top:0;">
+        Paste CSV/Excel rows (<code>Student Name, Roll Number, Program, Category, Title, Date(YYYY-MM-DD), AcademicYear, GraceMarks, Status, Source</code>) or JSON. Rows with missing dates or roll numbers are automatically flagged as <strong>needs confirmation</strong>.
+      </p>
+      <form id="import-ach-form">
+        <div class="form-row">
+          <div class="form-group"><label>Source Label</label><input name="source" placeholder="e.g. GRACE MARKS 2025-2026 (ODD SEMESTER).xlsx" /></div>
+          <div class="form-group"><label>Default Academic Year</label><input name="default_academic_year" value="2026-2027" /></div>
+        </div>
+        <div class="form-group">
+          <label>Paste CSV / Tab-Separated / JSON Data *</label>
+          <textarea name="csv_text" rows="6" required placeholder="Chava Jahnavi, AV.SC.U4CSE24035, 2nd CSE-A, Seva, Grace marks register entry, , 2025-2026, 4, needs_confirmation, GRACE MARKS 2025-2026.xlsx"></textarea>
+        </div>
+        <button type="submit" class="sa-btn sa-btn-primary" style="width:100%;">Import Records</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EVENT REVIEW & PHOTOS -->
+  <div id="event-review-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:640px;">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <h3 id="rev-modal-title" style="margin:0;">Event Details &amp; Review</h3>
+        <button type="button" id="close-rev-modal" class="sa-btn sa-btn-sm">Close</button>
+      </div>
+      <div id="rev-modal-meta" class="muted" style="font-size:0.84rem;margin-bottom:10px;"></div>
+      <div id="rev-modal-existing" style="margin-bottom:14px;"></div>
+      <form id="event-review-form" enctype="multipart/form-data" style="padding-top:12px;border-top:1px solid var(--sa-border);">
+        <input type="hidden" id="rev-event-id" name="event_id" />
+        <h4 style="margin:0 0 8px;">Add / Update Post-Event Review &amp; Photos</h4>
+        <div class="form-group"><label>Short Event Review</label><textarea id="rev-summary" name="summary" rows="2"></textarea></div>
+        <div class="form-group"><label>Highlights</label><input id="rev-highlights" name="highlights" /></div>
+        <div class="form-row">
+          <div class="form-group"><label>Upload Photos (up to 5)</label><input name="photo_files" type="file" accept="image/*" multiple /></div>
+          <div class="form-group"><label>Or Photo URLs</label><input name="photo_urls" placeholder="https://..." /></div>
+        </div>
+        <button type="submit" class="sa-btn sa-btn-primary">Save Review &amp; Photos</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: HACKATHON DETAILS -->
+  <div id="hackathon-detail-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:620px;">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <h3 id="hack-modal-title" style="margin:0;">Hackathon Details</h3>
+        <button type="button" id="close-hack-modal" class="sa-btn sa-btn-sm">Close</button>
+      </div>
+      <div id="hack-modal-body"></div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/affairs.js"></script>
+</body>
+</html>

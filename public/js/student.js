@@ -159,36 +159,70 @@
     localStorage.setItem('amrita_last_student_query', q);
 
     try {
-      const { tickets } = await api(`/api/student/tickets?query=${encodeURIComponent(q)}`);
-      if (!tickets.length) {
-        lookupResults.innerHTML = '<div class="card muted" style="text-align:center;">No tickets found for that roll number or email.</div>';
+      const [{ tickets }, updates] = await Promise.all([
+        api(`/api/student/tickets?query=${encodeURIComponent(q)}`),
+        api(`/api/affairs/public/student-updates?query=${encodeURIComponent(q)}`).catch(() => ({ notifications: [], grace_awards: [], total_grace_marks: 0 })),
+      ]);
+
+      let html = '';
+
+      // Grace Marks & Student Affairs Updates section
+      if (updates.notifications?.length || updates.grace_awards?.length) {
+        html += `
+          <div class="card" style="margin-bottom:14px;padding:14px;background:#e7f6ee;border-color:#9dd4be;">
+            <div class="flex-between" style="margin-bottom:8px;">
+              <strong>Grace Marks Updates</strong>
+              <span class="pill pill-success">Total: +${updates.total_grace_marks || 0} Marks</span>
+            </div>
+            ${(updates.notifications || [])
+              .slice(0, 6)
+              .map(
+                (n) => `
+              <div style="padding:8px 10px;background:#ffffff;border:1px solid #cce7d8;border-radius:8px;margin-bottom:6px;font-size:0.84rem;">
+                <div class="flex-between">
+                  <strong>${escapeHtml(n.title)}</strong>
+                  <span class="muted" style="font-size:0.74rem;">${escapeHtml(n.semester_label || '')}</span>
+                </div>
+                <div style="margin-top:3px;">${escapeHtml(n.message)}</div>
+              </div>`
+              )
+              .join('')}
+          </div>`;
+      }
+
+      if (!tickets.length && !html) {
+        lookupResults.innerHTML = '<div class="card muted" style="text-align:center;">No tickets or grace marks updates found for that roll number or email.</div>';
         return;
       }
-      lookupResults.innerHTML = tickets
-        .map((t) => {
-          const statusBadge =
-            t.status === 'checked_in'
-              ? `<span class="pill pill-success">Checked In • Seat ${escapeHtml(t.seat_label)}</span>`
-              : t.status === 'cancelled'
-              ? `<span class="pill pill-danger">Cancelled</span>`
-              : `<span class="pill pill-warning">Booked • Seat on Check-In</span>`;
 
-          return `
-            <div class="card" style="margin-bottom:10px;padding:14px;">
-              <div class="flex-between">
-                <strong>${escapeHtml(t.event_title)}</strong>
-                ${statusBadge}
+      if (tickets.length) {
+        html += tickets
+          .map((t) => {
+            const statusBadge =
+              t.status === 'checked_in'
+                ? `<span class="pill pill-success">Checked In • Seat ${escapeHtml(t.seat_label)}</span>`
+                : t.status === 'cancelled'
+                ? `<span class="pill pill-danger">Cancelled</span>`
+                : `<span class="pill pill-warning">Booked • Seat on Check-In</span>`;
+
+            return `
+              <div class="card" style="margin-bottom:10px;padding:14px;">
+                <div class="flex-between">
+                  <strong>${escapeHtml(t.event_title)}</strong>
+                  ${statusBadge}
+                </div>
+                <div class="muted" style="font-size:0.82rem;margin:6px 0 10px;">
+                  ${escapeHtml(formatDate(t.event_date))} &bull; ${escapeHtml(t.start_time)} &bull; ${escapeHtml(t.venue_name)}
+                </div>
+                <div class="flex-gap">
+                  <a href="/ticket.html?token=${encodeURIComponent(t.qr_token)}" class="btn btn-primary btn-sm">Open Live Ticket</a>
+                </div>
               </div>
-              <div class="muted" style="font-size:0.82rem;margin:6px 0 10px;">
-                ${escapeHtml(formatDate(t.event_date))} &bull; ${escapeHtml(t.start_time)} &bull; ${escapeHtml(t.venue_name)}
-              </div>
-              <div class="flex-gap">
-                <a href="/ticket.html?token=${encodeURIComponent(t.qr_token)}" class="btn btn-primary btn-sm">Open Live Ticket</a>
-              </div>
-            </div>
-          `;
-        })
-        .join('');
+            `;
+          })
+          .join('');
+      }
+      lookupResults.innerHTML = html;
     } catch (err) {
       showToast(err.message, 'error');
     }

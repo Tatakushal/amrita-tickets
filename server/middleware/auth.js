@@ -2,29 +2,36 @@ const jwt = require('jsonwebtoken');
 const config = require('../config');
 
 const COOKIE_NAME = 'amrita_auth';
+const IS_SECURE_ENV = config.nodeEnv === 'production' || Boolean(process.env.VERCEL);
 
 /**
- * Signs a JWT payload and sets it as an httpOnly cookie.
+ * Signs a JWT payload with explicit HS256 algorithm and sets it as an httpOnly cookie.
  */
 function signToken(payload, expiresIn = '7d') {
-  return jwt.sign(payload, config.jwtSecret, { expiresIn });
+  return jwt.sign(payload, config.jwtSecret, { algorithm: 'HS256', expiresIn });
 }
 
 function setAuthCookie(res, token) {
   res.cookie(COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: config.nodeEnv === 'production',
+    secure: IS_SECURE_ENV,
+    path: '/',
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
   });
 }
 
 function clearAuthCookie(res) {
-  res.clearCookie(COOKIE_NAME);
+  res.clearCookie(COOKIE_NAME, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: IS_SECURE_ENV,
+    path: '/',
+  });
 }
 
 /**
- * Extracts and verifies JWT from either httpOnly cookie or Authorization: Bearer header.
+ * Extracts and verifies JWT (strictly HS256) from either httpOnly cookie or Authorization: Bearer header.
  */
 function extractUser(req) {
   const cookieToken = req.cookies?.[COOKIE_NAME];
@@ -34,7 +41,7 @@ function extractUser(req) {
 
   if (!token) return null;
   try {
-    return jwt.verify(token, config.jwtSecret);
+    return jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
   } catch (_) {
     return null;
   }

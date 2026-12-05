@@ -61,6 +61,7 @@
       <div class="tabs">
         <button class="tab-btn council-tab-btn active" data-tab="events">Campus Events &amp; Attendance</button>
         <button class="tab-btn council-tab-btn" data-tab="clubs">Clubs &amp; Advisors Directory</button>
+        <button class="tab-btn council-tab-btn" data-tab="affairs">Student Affairs &amp; Reports</button>
         <button class="tab-btn council-tab-btn" data-tab="members">Council Members &amp; Logins</button>
       </div>
 
@@ -91,7 +92,21 @@
         </div>
       </section>
 
-      <!-- TAB 3: Student Council Members & Multiple Logins -->
+      <!-- TAB 3: Student Affairs & Reports (Embedded inside Student Council) -->
+      <section id="council-tab-affairs" class="council-tab-panel hidden">
+        <div class="flex-between" style="margin-bottom:12px;">
+          <div>
+            <h3 style="margin:0;">Student Affairs &amp; Reports</h3>
+            <span class="muted" style="font-size:0.84rem;">Student Council Head has full edit access; regular council members have view-only access.</span>
+          </div>
+          <a href="/affairs.html" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Open Fullscreen &nearr;</a>
+        </div>
+        <div style="border:1.5px solid var(--border-ink);border-radius:16px;overflow:hidden;background:#ffffff;box-shadow:5px 5px 0px #dfd5c5;">
+          <iframe id="council-affairs-iframe" title="Student Affairs Workspace" data-src="/affairs.html?embed=1" style="width:100%;height:82vh;min-height:760px;border:none;display:block;"></iframe>
+        </div>
+      </section>
+
+      <!-- TAB 4: Student Council Members & Multiple Logins -->
       <section id="council-tab-members" class="council-tab-panel hidden">
         <div class="card" style="margin-bottom:20px;">
           <h3 style="margin-top:0;">Add Student Council Member / Office Bearer</h3>

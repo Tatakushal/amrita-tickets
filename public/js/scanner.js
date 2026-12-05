@@ -16,8 +16,19 @@
   let lastScanTime = 0;
   let socket = null;
   let refreshTimer = null;
+  let pollTimer = null;
+
+  function ensureLivePolling() {
+    if (pollTimer) return;
+    pollTimer = setInterval(() => {
+      if (activeEventId && !isProcessingScan && document.visibilityState === 'visible') {
+        loadContext({ silent: true }).catch(() => {});
+      }
+    }, 5000);
+  }
 
   function connectScannerSocket(eventId) {
+    ensureLivePolling();
     if (!eventId || typeof window.io !== 'function') return;
     if (!socket) {
       socket = window.io();

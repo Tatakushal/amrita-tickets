@@ -2,7 +2,8 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db/database');
 const config = require('../config');
-const { signToken, setAuthCookie, clearAuthCookie, optionalAuth } = require('../middleware/auth');
+const { signToken, setAuthCookie, clearAuthCookie, optionalAuth, requireAuth } = require('../middleware/auth');
+const { validateStrongPassword } = require('../middleware/security');
 
 const router = express.Router();
 
@@ -207,6 +208,36 @@ router.post('/club/register', (req, res) => {
     id: result.lastInsertRowid,
     message: 'Club registered successfully! Your account is pending Super Admin approval before you can publish events.',
   });
+});
+
+/**
+ * POST /api/auth/change-password
+ * Allows an authenticated Super Admin, Council Member, or Club to rotate their password securely.
+ */
+router.post('/change-password', requireAuth(['super_admin', 'council', 'club']), (req, res) => {
+  const { current_password, new_password } = req.body || {};
+  if (!current_password || !new_password) {
+    return res.status(400).json({ error: 'Current password and new password are required.' });
+  }
+  const policyErr = validateStrongPassword(new_password);
+  if (policyErr) return res.status(400).json({ error: policyErr });
+
+  let table = 'admins';
+  let rowId = req.auth.id;
+  if (req.auth.role === 'council') table = 'council_members';
+  else if (req.auth.role === 'club') {
+    table = req.auth.memberId ? 'club_members' : 'clubs';
+    rowId = req.auth.memberId || req.auth.id;
+  }
+
+  const record = db.get(`SELECT id, password_hash FROM ${table} WHERE id = ?`, [rowId]);
+  if (!record || !bcrypt.compareSync(String(current_password), record.password_hash)) {
+    return res.status(401).json({ error: 'Current password is incorrect.' });
+  }
+
+  const nextHash = bcrypt.hashSync(String(new_password), 12);
+  db.run(`UPDATE ${table} SET password_hash = ? WHERE id = ?`, [nextHash, rowId]);
+  res.json({ ok: true, message: 'Password updated securely!' });
 });
 
 module.exports = router;

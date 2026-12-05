@@ -15,6 +15,7 @@
       appView.classList.remove('hidden');
       logoutBtn.classList.remove('hidden');
       await loadAllTabs();
+      window.dispatchEvent(new Event('sa:auth-ready'));
     } else {
       authView.classList.remove('hidden');
       appView.classList.add('hidden');
@@ -216,18 +217,159 @@
     });
   }
 
+  let cachedAdminEvents = [];
+  let activeReviewEventId = null;
+
+  function openAdminEventDetailModal(eventId) {
+    const ev = cachedAdminEvents.find((x) => x.id === eventId);
+    if (!ev) return;
+    activeReviewEventId = ev.id;
+    document.getElementById('adm-ev-modal-title').textContent = ev.title;
+    document.getElementById('adm-ev-review-note').value = ev.review_note || '';
+
+    const organizersHtml = (ev.organizers || []).length
+      ? ev.organizers
+          .map((o) => `<span class="pill pill-muted">${escapeHtml(o.name)}${o.event_role ? ` — ${escapeHtml(o.event_role)}` : ''}${o.roll_number ? ` (${escapeHtml(o.roll_number)})` : ''}</span>`)
+          .join('')
+      : '<span class="muted">None specified</span>';
+
+    const advisorsHtml = (ev.advisors || []).length
+      ? ev.advisors
+          .map((a) => `<span class="pill pill-info">${escapeHtml(a.name)}${a.department ? ` (${escapeHtml(a.department)})` : ''}</span>`)
+          .join('')
+      : ev.club_faculty_advisor
+      ? `<span class="pill pill-info">${escapeHtml(ev.club_faculty_advisor)}</span>`
+      : '<span class="muted">None listed</span>';
+
+    const statusBadgeClass =
+      ev.status === 'published' ? 'pill-success' : ev.status === 'pending' ? 'pill-warning' : 'pill-danger';
+
+    document.getElementById('adm-ev-modal-body').innerHTML = `
+      ${ev.banner ? `<img src="${escapeHtml(ev.banner)}" alt="Event banner" style="width:100%;max-height:190px;object-fit:cover;border-radius:12px;margin-bottom:12px;border:1px solid var(--border);" />` : ''}
+      <div class="flex-gap" style="margin-bottom:12px;">
+        <span class="pill ${statusBadgeClass}">${escapeHtml(ev.status.toUpperCase())}</span>
+        <span class="pill pill-info">${escapeHtml(ev.category)}</span>
+        <span class="pill pill-muted">${escapeHtml(ev.event_date)} &middot; ${escapeHtml(ev.start_time)} – ${escapeHtml(ev.end_time)}</span>
+        <span class="pill pill-muted">${ev.is_paid ? `Paid (₹${ev.ticket_price})` : 'Free Entry'}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;padding:12px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px;font-size:0.86rem;margin-bottom:12px;">
+        <div><strong>Club:</strong> ${escapeHtml(ev.club_name)}<br/><span class="muted">${escapeHtml(ev.club_email || '')}${ev.club_phone ? ` · ${escapeHtml(ev.club_phone)}` : ''}</span></div>
+        <div><strong>Venue:</strong> ${escapeHtml(ev.venue_name)}<br/><span class="muted">${escapeHtml(ev.venue_location || '')} (Hall cap: ${ev.venue_capacity})</span></div>
+        <div><strong>Event Capacity:</strong> ${ev.capacity} seats<br/><span class="muted">Booked: ${ev.booked_count} · Checked-in: ${ev.checked_in_count}</span></div>
+        <div><strong>Seating &amp; Groups:</strong> ${escapeHtml(ev.seating_policy)}<br/><span class="muted">${ev.allow_group_booking ? `Groups up to ${ev.max_group_size}` : 'Individual bookings only'}</span></div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <strong>Full Description:</strong>
+        <p style="margin:4px 0 0;font-size:0.88rem;white-space:pre-wrap;">${escapeHtml(ev.description || 'No description provided.')}</p>
+      </div>
+      <div style="margin-bottom:10px;">
+        <strong>Club Members / Organizers Involved:</strong>
+        <div class="flex-gap" style="margin-top:6px;">${organizersHtml}</div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <strong>Faculty Advisors:</strong>
+        <div class="flex-gap" style="margin-top:6px;">${advisorsHtml}</div>
+      </div>
+      ${
+        ev.review_note
+          ? `<div style="padding:10px 12px;border-radius:10px;background:#fdf6e9;border:1px solid var(--accent);font-size:0.84rem;">
+              <strong>Previous Review Note (${escapeHtml(ev.reviewed_by || 'Admin')}):</strong> ${escapeHtml(ev.review_note)}
+            </div>`
+          : ''
+      }
+    `;
+
+    document.getElementById('admin-event-detail-modal').classList.add('open');
+  }
+
+  document.getElementById('close-adm-ev-modal')?.addEventListener('click', () => {
+    document.getElementById('admin-event-detail-modal').classList.remove('open');
+  });
+
+  async function submitAdminEventDecision(decision) {
+    if (!activeReviewEventId) return;
+    const note = document.getElementById('adm-ev-review-note').value.trim();
+    if (decision === 'reject' && !note) {
+      showToast('Please write a reason in the notes before rejecting this event.', 'error');
+      document.getElementById('adm-ev-review-note').focus();
+      return;
+    }
+    const btnAccept = document.getElementById('btn-adm-ev-accept');
+    const btnReject = document.getElementById('btn-adm-ev-reject');
+    btnAccept.disabled = true;
+    btnReject.disabled = true;
+    try {
+      const res = await api(`/api/admin/events/${activeReviewEventId}/review`, {
+        method: 'POST',
+        body: { decision, note },
+      });
+      showToast(res.message, 'success');
+      document.getElementById('admin-event-detail-modal').classList.remove('open');
+      await Promise.all([loadEvents(), loadAnalytics()]);
+    } catch (err) {
+      showToast(err.message || 'Failed to submit review.', 'error');
+    } finally {
+      btnAccept.disabled = false;
+      btnReject.disabled = false;
+    }
+  }
+
+  document.getElementById('btn-adm-ev-accept')?.addEventListener('click', () => submitAdminEventDecision('accept'));
+  document.getElementById('btn-adm-ev-reject')?.addEventListener('click', () => submitAdminEventDecision('reject'));
+
   async function loadEvents() {
     const { events } = await api('/api/admin/events');
+    cachedAdminEvents = events || [];
+
+    // Pending Event Approvals Queue
+    const pending = cachedAdminEvents.filter((e) => e.status === 'pending');
+    const pendingCard = document.getElementById('admin-pending-events-card');
+    const pendingCount = document.getElementById('admin-pending-count');
+    const navPendingBadge = document.getElementById('nav-count-pending-ev');
+    const pendingList = document.getElementById('admin-pending-events-list');
+
+    if (navPendingBadge) {
+      navPendingBadge.textContent = String(pending.length);
+      navPendingBadge.classList.toggle('hidden', pending.length === 0);
+    }
+
+    if (pendingCard && pendingList) {
+      pendingCard.classList.toggle('hidden', pending.length === 0);
+      if (pendingCount) pendingCount.textContent = String(pending.length);
+      pendingList.innerHTML = pending
+        .map(
+          (ev) => `
+          <div style="padding:14px;border:1.5px solid var(--border);border-radius:12px;background:var(--bg-elevated);margin-bottom:10px;" class="flex-between">
+            <div>
+              <strong>${escapeHtml(ev.title)}</strong>
+              <span class="pill pill-info" style="margin-left:6px;">${escapeHtml(ev.category)}</span>
+              <div class="muted" style="font-size:0.82rem;margin-top:4px;">
+                Club: <strong>${escapeHtml(ev.club_name)}</strong> &middot; Venue: ${escapeHtml(ev.venue_name)} &middot; ${escapeHtml(ev.event_date)} (${escapeHtml(ev.start_time)}–${escapeHtml(ev.end_time)}) &middot; Cap: ${ev.capacity}
+              </div>
+              ${ev.description ? `<div class="muted" style="font-size:0.8rem;margin-top:4px;">${escapeHtml(ev.description.slice(0, 140))}${ev.description.length > 140 ? '...' : ''}</div>` : ''}
+            </div>
+            <div class="flex-gap">
+              <button type="button" class="btn btn-primary btn-sm btn-view-ev-detail" data-id="${ev.id}">Review Full Details &amp; Decide</button>
+            </div>
+          </div>`
+        )
+        .join('');
+    }
+
     const el = document.getElementById('admin-events-table');
     el.innerHTML = `
       <table>
-        <thead><tr><th>Event</th><th>Club / Venue</th><th>Status</th><th>Seating Policy</th><th>Group Booking</th><th>Save</th></tr></thead>
+        <thead><tr><th>Event</th><th>Club / Venue</th><th>Status</th><th>Seating Policy</th><th>Group Booking</th><th>Actions</th></tr></thead>
         <tbody>
-          ${events
+          ${cachedAdminEvents
             .map(
               (ev) => `
               <tr data-ev-row="${ev.id}">
-                <td><strong>${escapeHtml(ev.title)}</strong><br /><span class="muted" style="font-size:0.76rem;">${escapeHtml(ev.event_date)} • ${ev.booked_count}/${ev.capacity}</span></td>
+                <td>
+                  <strong>${escapeHtml(ev.title)}</strong><br />
+                  <span class="muted" style="font-size:0.76rem;">${escapeHtml(ev.event_date)} (${escapeHtml(ev.start_time)}–${escapeHtml(ev.end_time)}) • ${ev.booked_count}/${ev.capacity}</span>
+                  ${ev.review_note ? `<div class="muted" style="font-size:0.74rem;color:var(--primary);">Note: ${escapeHtml(ev.review_note)}</div>` : ''}
+                </td>
                 <td>${escapeHtml(ev.club_name)}<br /><span class="muted" style="font-size:0.76rem;">${escapeHtml(ev.venue_name)}</span></td>
                 <td>
                   <select class="ev-status">
@@ -250,13 +392,20 @@
                     <option value="1" ${ev.allow_group_booking ? 'selected' : ''}>Allow Groups (${ev.max_group_size})</option>
                   </select>
                 </td>
-                <td><button class="btn btn-primary btn-sm btn-save-ev">Apply</button></td>
+                <td class="flex-gap">
+                  <button type="button" class="btn btn-secondary btn-sm btn-view-ev-detail" data-id="${ev.id}">Details &amp; Review</button>
+                  <button class="btn btn-primary btn-sm btn-save-ev">Apply</button>
+                </td>
               </tr>`
             )
             .join('')}
         </tbody>
       </table>
     `;
+
+    document.querySelectorAll('.btn-view-ev-detail').forEach((btn) => {
+      btn.addEventListener('click', () => openAdminEventDetailModal(Number(btn.dataset.id)));
+    });
 
     el.querySelectorAll('.btn-save-ev').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -312,13 +461,99 @@
     location.reload();
   });
 
-  document.querySelectorAll('.tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
-      btn.classList.add('active');
-      document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
-    });
+  // Super Admin Password Change Modal
+  const changePwModal = document.getElementById('change-pw-modal');
+  document.getElementById('btn-open-change-pw')?.addEventListener('click', () => changePwModal?.classList.add('open'));
+  document.getElementById('close-change-pw')?.addEventListener('click', () => changePwModal?.classList.remove('open'));
+  document.getElementById('change-pw-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.target).entries());
+    try {
+      const res = await api('/api/auth/change-password', { method: 'POST', body });
+      showToast(res.message || 'Password updated securely!', 'success');
+      e.target.reset();
+      changePwModal?.classList.remove('open');
+    } catch (err) {
+      showToast(err.message || 'Password update failed.', 'error');
+    }
+  });
+
+  const UNIFIED_TITLES = {
+    command: ['Super Admin', 'Command Center'],
+    venues: ['Operations', 'Venues & Seating'],
+    'clubs-events': ['Operations', 'Clubs & Event Approvals'],
+    settings: ['Operations', 'Branding & Rules'],
+    calendar: ['Student Affairs', 'Calendar & Reviews'],
+    'achievements-hub': ['Student Affairs', 'Achievements'],
+    placements: ['Student Affairs', 'Placements'],
+    hackathons: ['Student Affairs', 'Hackathons'],
+    'grace-reports': ['Student Affairs', 'Grace Marks & Reports'],
+  };
+
+  function activateSubtab(subtabId) {
+    const btn = document.querySelector(`.sa-subtab-btn[data-subtab="${subtabId}"]`);
+    if (!btn) return;
+    const container = btn.closest('.unified-panel');
+    if (!container) return;
+    container.querySelectorAll('.sa-subtab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    container.querySelectorAll('.sa-subpanel').forEach((p) => p.classList.toggle('hidden', p.id !== `subpanel-${subtabId}`));
+    if (subtabId === 'gr-reports') {
+      window.dispatchEvent(new CustomEvent('sa:tab-activated', { detail: { tab: 'reports' } }));
+    }
+  }
+
+  function activateUnifiedTab(tab) {
+    // Map legacy sub-tab names gracefully
+    if (tab === 'verification') {
+      activateUnifiedTab('achievements-hub');
+      activateSubtab('ach-verify');
+      return;
+    }
+    if (tab === 'reports') {
+      activateUnifiedTab('grace-reports');
+      activateSubtab('gr-reports');
+      return;
+    }
+
+    const btn = document.querySelector(`.sa-nav-btn[data-tab="${tab}"]`);
+    const group = btn?.dataset.group || 'admin';
+
+    document.querySelectorAll('.sa-nav-btn[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    document.querySelectorAll('.unified-panel').forEach((p) => p.classList.add('hidden'));
+
+    const targetId =
+      document.getElementById(`tab-${tab}`)
+        ? `tab-${tab}`
+        : `sa-tab-${tab}`;
+    document.getElementById(targetId)?.classList.remove('hidden');
+
+    const [rootLbl, curLbl] = UNIFIED_TITLES[tab] || ['Super Admin', tab];
+    const bcRoot = document.getElementById('sa-breadcrumb-root');
+    const bcCur = document.getElementById('sa-breadcrumb-cur');
+    if (bcRoot) bcRoot.textContent = rootLbl;
+    if (bcCur) bcCur.textContent = curLbl;
+
+    document.getElementById('sa-sidebar')?.classList.remove('open');
+
+    if (group === 'affairs' || tab === 'grace-reports') {
+      window.dispatchEvent(new CustomEvent('sa:tab-activated', { detail: { tab } }));
+    }
+  }
+
+  document.querySelectorAll('.sa-nav-btn[data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => activateUnifiedTab(btn.dataset.tab));
+  });
+
+  document.querySelectorAll('.sa-subtab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => activateSubtab(btn.dataset.subtab));
+  });
+
+  document.getElementById('sa-mobile-menu')?.addEventListener('click', () => {
+    document.getElementById('sa-sidebar')?.classList.toggle('open');
+  });
+
+  window.addEventListener('sa:switch-tab', (e) => {
+    if (e.detail?.tab) activateUnifiedTab(e.detail.tab);
   });
 
   document.getElementById('admin-create-club-form').addEventListener('submit', async (e) => {

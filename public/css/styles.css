@@ -948,6 +948,174 @@ html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, ht
   transition-duration: 0.001ms !important;
 }
 
+/* ============================================================================
+   CAMPUS CALENDAR, PHOTO GALLERY & PRINTABLE STUDENT AFFAIRS REPORT
+   ============================================================================ */
+.cal-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1.5px solid var(--border-ink);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--bg-card);
+}
+
+.cal-day-name {
+  padding: 9px 6px;
+  text-align: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: var(--bg-elevated);
+  border-bottom: 1.5px solid var(--border-ink);
+  border-right: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.cal-day-name:last-child { border-right: none; }
+
+.cal-cell {
+  min-height: 102px;
+  padding: 7px 6px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cal-cell.other-month {
+  background: #f8f4ec;
+  opacity: 0.62;
+}
+
+.cal-cell.is-today {
+  background: #fdf6e9;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.cal-day-num {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cal-chip {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 3px 6px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.25;
+  border: 1px solid transparent;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: inherit;
+}
+
+.cal-chip.event {
+  background: #f9e6ec;
+  color: #7d1f3a;
+  border-color: #e6b8c6;
+}
+
+.cal-chip.event:hover { background: #f3d2dc; }
+
+.cal-chip.hackathon {
+  background: #dff2ea;
+  color: #1a4d38;
+  border-color: #9dd4be;
+}
+
+.cal-chip.hackathon:hover { background: #c9e8db; }
+
+.photo-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.photo-thumb {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.photo-thumb:hover { transform: scale(1.03); border-color: var(--border-ink); }
+
+.report-sheet {
+  background: #ffffff;
+  border: 1.5px solid var(--border-ink);
+  border-radius: 16px;
+  padding: 28px;
+}
+
+.report-header {
+  border-bottom: 2px solid var(--border-ink);
+  padding-bottom: 14px;
+  margin-bottom: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.report-sign-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 28px;
+  margin-top: 34px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--border);
+}
+
+.report-sign-box {
+  padding-top: 34px;
+  border-bottom: 1.5px solid var(--border-ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .cal-cell { min-height: 76px; padding: 4px; }
+  .cal-chip { font-size: 0.66rem; padding: 2px 4px; }
+  .report-sheet { padding: 16px; }
+  .report-sign-grid { grid-template-columns: 1fr; }
+}
+
+@media print {
+  body { background: #ffffff !important; color: #000000 !important; }
+  .navbar, .tabs, .no-print, #toast-container, .modal-backdrop, .skip-link { display: none !important; }
+  .container { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+  .report-sheet { border: none !important; box-shadow: none !important; padding: 0 !important; }
+  .card { box-shadow: none !important; break-inside: avoid; }
+  table { font-size: 11px !important; }
+}
+
 .card, .event-card, .two-col > *, .form-row > * { min-width: 0; }
 .seat-map-wrapper, .table-wrap, .category-pills, .tabs { -webkit-overflow-scrolling: touch; }
 

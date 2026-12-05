@@ -228,8 +228,61 @@
           loadEventDashboard(activeEventId);
         }
       });
+      socket.on(`club:notification:${club.id}`, (notif) => {
+        showToast(notif.title || 'New notification from Super Admin', notif.type === 'approved' ? 'success' : 'error');
+        loadClubNotifications();
+        loadClubEvents();
+      });
     }
+    await loadClubNotifications();
   }
+
+  async function loadClubNotifications() {
+    try {
+      const { notifications, unread_count } = await api('/api/club/notifications');
+      const card = document.getElementById('club-notifications-card');
+      const list = document.getElementById('club-notifications-list');
+      const badge = document.getElementById('club-notif-unread');
+      if (!card || !list) return;
+
+      if (!notifications || !notifications.length) {
+        card.classList.add('hidden');
+        return;
+      }
+
+      card.classList.remove('hidden');
+      if (badge) {
+        badge.textContent = unread_count ? `${unread_count} unread` : 'All read';
+        badge.className = `pill ${unread_count ? 'pill-warning' : 'pill-muted'}`;
+      }
+
+      list.innerHTML = notifications
+        .slice(0, 8)
+        .map((n) => {
+          const bg =
+            n.type === 'approved'
+              ? 'background:#e7f6ee;border-color:#9dd4be;'
+              : n.type === 'rejected'
+              ? 'background:#fce8ea;border-color:#e6a4ab;'
+              : 'background:var(--bg-elevated);border-color:var(--border);';
+          return `
+            <div style="padding:11px 14px;border:1.5px solid;border-radius:10px;margin-bottom:8px;${bg}${n.is_read ? 'opacity:0.78;' : ''}">
+              <div class="flex-between">
+                <strong>${escapeHtml(n.title)}</strong>
+                <span class="muted" style="font-size:0.76rem;">${escapeHtml(n.created_at)}</span>
+              </div>
+              <div style="font-size:0.86rem;margin-top:4px;">${escapeHtml(n.message)}</div>
+            </div>`;
+        })
+        .join('');
+    } catch (_) {}
+  }
+
+  document.getElementById('btn-mark-notifs-read')?.addEventListener('click', async () => {
+    await api('/api/club/notifications/read', { method: 'POST' });
+    showToast('Notifications marked as read.', 'info');
+    loadClubNotifications();
+  });
 
   async function loadClubMembers() {
     const { members } = await api('/api/club/members');
@@ -805,6 +858,29 @@
       document.getElementById('club-heading').textContent = res.club.name;
     } catch (err) {
       showToast(err.message, 'error');
+    }
+  });
+
+  // Club Post-Event Review & Photos Modal
+  const clubReviewModal = document.getElementById('club-review-modal');
+  document.getElementById('btn-club-event-review')?.addEventListener('click', () => {
+    if (!activeEventId) return;
+    clubReviewModal?.classList.add('open');
+  });
+  document.getElementById('close-club-review-modal')?.addEventListener('click', () => {
+    clubReviewModal?.classList.remove('open');
+  });
+  document.getElementById('club-review-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeEventId) return;
+    const fd = new FormData(e.target);
+    try {
+      const res = await api(`/api/affairs/events/${activeEventId}/review`, { method: 'POST', body: fd });
+      showToast(res.message || 'Event review & photos saved!', 'success');
+      e.target.reset();
+      clubReviewModal?.classList.remove('open');
+    } catch (err) {
+      showToast(err.message || 'Failed to save review.', 'error');
     }
   });
 

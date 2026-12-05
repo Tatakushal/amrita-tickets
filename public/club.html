@@ -113,6 +113,18 @@
         <button id="btn-toggle-create" class="btn btn-primary">+ Create New Event</button>
       </div>
 
+      <!-- Club Notifications (Super Admin Event Approvals / Rejections with Reasons) -->
+      <div id="club-notifications-card" class="card hidden" style="margin-bottom:18px;border-color:var(--primary);">
+        <div class="flex-between" style="margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;">Notifications <span id="club-notif-unread" class="pill pill-warning" style="margin-left:6px;">0 unread</span></h3>
+            <span class="muted" style="font-size:0.82rem;">Event approval confirmations and feedback notes from Super Admin.</span>
+          </div>
+          <button type="button" id="btn-mark-notifs-read" class="btn btn-secondary btn-sm">Mark All Read</button>
+        </div>
+        <div id="club-notifications-list"></div>
+      </div>
+
       <!-- Club Portal Navigation Tabs -->
       <div class="tabs">
         <button class="tab-btn club-tab-btn active" data-club-tab="events">Events &amp; Live Dashboard</button>
@@ -276,6 +288,7 @@
               <span id="dash-event-meta" class="muted" style="font-size:0.86rem;"></span>
             </div>
             <div class="flex-gap">
+              <button type="button" id="btn-club-event-review" class="btn btn-secondary btn-sm">Add Review &amp; Photos</button>
               <a id="dash-scanner-link" href="/scanner.html" class="btn btn-primary btn-sm">Open Door Scanner</a>
               <a id="dash-csv-link" href="#" class="btn btn-secondary btn-sm">Export CSV</a>
             </div>
@@ -622,6 +635,40 @@
       </div>
     </section>
   </main>
+
+  <!-- Club Event Review & Photos Modal -->
+  <div id="club-review-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:600px;">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <h3 style="margin:0;">Post-Event Review &amp; Photos</h3>
+        <button type="button" id="close-club-review-modal" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+      <p class="muted" style="font-size:0.84rem;margin-top:0;">
+        Add a short event review and up to 5 photos to showcase on the Campus Calendar and Student Affairs reports.
+      </p>
+      <form id="club-review-form" enctype="multipart/form-data">
+        <div class="form-group">
+          <label>Short Event Review</label>
+          <textarea name="summary" rows="2" placeholder="How did the event go? Turnout, key takeaways..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Highlights / Winners (Optional)</label>
+          <input name="highlights" placeholder="e.g. 200+ participants, Best Project Award" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Upload Event Photos (up to 5)</label>
+            <input name="photo_files" type="file" accept="image/*" multiple />
+          </div>
+          <div class="form-group">
+            <label>Or Paste Photo URLs</label>
+            <input name="photo_urls" placeholder="https://..." />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Save Review &amp; Photos</button>
+      </form>
+    </div>
+  </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/js/api.js"></script>

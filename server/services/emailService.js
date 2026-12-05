@@ -265,7 +265,44 @@ async function sendSeatAssignedEmail({ student, event, venue, ticket, seat }) {
   }
 }
 
+/**
+ * Sends a notification email to a student when Grace Marks are awarded.
+ */
+async function sendGraceMarksEmail({ to, studentName, rollNumber, semesterLabel, marks, reason, awardedBy }) {
+  if (!to) return { ok: false, skipped: true };
+  try {
+    const transporter = await getTransporter();
+    const settings = db.getSettings();
+    const collegeName = settings.college_name || 'Amrita Vishwa Vidyapeetham (Amaravati)';
+    const html = `
+      <div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e6e1dc;border-radius:12px;">
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:#7c1d3d;font-weight:700;">${collegeName} · Student Affairs</div>
+        <h2 style="margin:8px 0 12px;color:#1f1b1c;">Grace Marks Awarded (+${marks})</h2>
+        <p style="margin:0 0 10px;">Dear <strong>${studentName}</strong> (${rollNumber}),</p>
+        <p style="margin:0 0 12px;">You have been awarded <strong>+${marks} grace marks</strong> for <strong>${semesterLabel}</strong>.</p>
+        <div style="background:#f7f6f4;border-left:4px solid #7c1d3d;padding:12px 14px;border-radius:6px;margin-bottom:14px;">
+          <div><strong>Reason:</strong> ${reason}</div>
+          <div style="margin-top:4px;font-size:13px;color:#555;"><strong>Awarded by:</strong> ${awardedBy}</div>
+        </div>
+        <p style="font-size:12px;color:#6f6669;margin:0;">You can also view all your grace marks updates anytime on the Campus Hub using your roll number.</p>
+      </div>`;
+    const info = await transporter.sendMail({
+      from: config.smtp.from,
+      to,
+      subject: `[Grace Marks +${marks}] ${semesterLabel} – ${collegeName}`,
+      html,
+    });
+    const previewUrl = nodemailer.getTestMessageUrl(info);
+    if (previewUrl) console.log(`[Email] Grace marks preview for ${to}: ${previewUrl}`);
+    return { ok: true, previewUrl: previewUrl || null };
+  } catch (err) {
+    console.error('[Email] Failed to send grace marks email:', err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
 module.exports = {
   sendBookingConfirmationEmail,
   sendSeatAssignedEmail,
+  sendGraceMarksEmail,
 };

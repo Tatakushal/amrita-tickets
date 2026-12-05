@@ -307,6 +307,28 @@ router.get('/venues/:id/seats', (req, res) => {
  * GET /api/club/events
  * Lists only events owned by the logged-in club.
  */
+/**
+ * GET /api/club/notifications
+ * Returns event approval / rejection notifications for the logged-in club.
+ */
+router.get('/notifications', (req, res) => {
+  const notifications = db.all(
+    `SELECT * FROM club_notifications WHERE club_id = ? ORDER BY id DESC LIMIT 50`,
+    [req.auth.id]
+  );
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
+  res.json({ notifications, unread_count: unreadCount });
+});
+
+/**
+ * POST /api/club/notifications/read
+ * Marks all notifications for the logged-in club as read.
+ */
+router.post('/notifications/read', (req, res) => {
+  db.run('UPDATE club_notifications SET is_read = 1 WHERE club_id = ? AND is_read = 0', [req.auth.id]);
+  res.json({ ok: true });
+});
+
 router.get('/events', (req, res) => {
   const events = db.all(
     `SELECT

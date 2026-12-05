@@ -10,6 +10,13 @@ const config = require('./config');
 const db = require('./db/database');
 const { seedIfEmpty } = require('./db/seed');
 const { UPLOAD_ROOT } = require('./middleware/upload');
+const {
+  authRateLimiter,
+  publicActionLimiter,
+  generalApiLimiter,
+  isAllowedOrigin,
+  csrfOriginGuard,
+} = require('./middleware/security');
 
 const publicRoutes = require('./routes/public');
 const authRoutes = require('./routes/auth');
@@ -18,6 +25,7 @@ const clubRoutes = require('./routes/club');
 const scannerRoutes = require('./routes/scanner');
 const councilRoutes = require('./routes/council');
 const adminRoutes = require('./routes/admin');
+const affairsRoutes = require('./routes/affairs');
 
 let appPromise = null;
 
@@ -29,21 +37,66 @@ async function createApp() {
     await db.flushToBlob();
 
     const app = express();
+    app.disable('x-powered-by');
     app.set('trust proxy', 1); // Required for HTTPS reverse proxies (Render, Railway, Vercel)
 
-    app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
-    app.use(cors({ origin: true, credentials: true }));
+    app.use(
+      helmet({
+        crossOriginEmbedderPolicy: false,
+        referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+        contentSecurityPolicy: {
+          directives: {
+            defaultSrc: ["'self'"],
+            scriptSrc: ["'self'", "'unsafe-inline'", 'https://unpkg.com'],
+            styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+            fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+            imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+            connectSrc: ["'self'", 'ws:', 'wss:'],
+            frameAncestors: ["'self'"],
+            objectSrc: ["'none'"],
+            baseUri: ["'self'"],
+            formAction: ["'self'"],
+          },
+        },
+      })
+    );
+
+    // Restrict browser hardware APIs (camera allowed only on same-origin for Door QR Scanner)
+    app.use((_req, res, next) => {
+      res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+      next();
+    });
+
+    app.use(
+      cors({
+        origin: (origin, cb) => {
+          if (isAllowedOrigin(origin)) return cb(null, true);
+          const err = new Error('Origin not allowed by CORS policy');
+          err.statusCode = 403;
+          return cb(err);
+        },
+        credentials: true,
+      })
+    );
+
     app.use(cookieParser());
     app.use(express.json({ limit: '2mb' }));
-    app.use(express.urlencoded({ extended: true }));
+    app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
-    // Prevent browser/CDN caching on all API endpoints so live updates always reflect immediately
+    // API security layers: no-store cache headers, general rate limit, and CSRF origin guard
     app.use('/api', (_req, res, next) => {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
       res.setHeader('Pragma', 'no-cache');
       res.setHeader('Expires', '0');
       next();
     });
+    app.use('/api', generalApiLimiter);
+    app.use('/api', csrfOriginGuard);
+    app.use('/api/auth/login', authRateLimiter);
+    app.use('/api/auth/club/register', authRateLimiter);
+    app.use('/api/student/book', publicActionLimiter);
+    app.use('/api/student/tickets', publicActionLimiter);
+    app.use('/api/affairs/public/student-updates', publicActionLimiter);
 
     // On Vercel serverless, serialize API requests per container with a mutex so
     // parallel Promise.all() reads can NEVER overwrite an in-flight write before flushToBlob()!
@@ -106,7 +159,34 @@ async function createApp() {
       });
     }
 
+    // Sandbox uploaded files so images can never execute scripts if opened directly
+    app.use('/uploads', (_req, res, next) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Security-Policy', 'sandbox');
+      next();
+    });
     app.use('/uploads', express.static(UPLOAD_ROOT));
+    // Fallback: stream persisted uploads from private Vercel Blob if not in local /tmp
+    app.get('/uploads/:filename', async (req, res) => {
+      if (!db.isBlobSyncEnabled()) return res.status(404).end();
+      try {
+        const { get: blobGet } = await import('@vercel/blob');
+        const safeName = path.basename(req.params.filename);
+        const result = await blobGet(`uploads/${safeName}`, { access: 'private' });
+        if (!result || result.statusCode !== 200 || !result.stream) return res.status(404).end();
+        res.setHeader('Content-Type', result.blob?.contentType || 'image/png');
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        const reader = result.stream.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          res.write(Buffer.from(value));
+        }
+        res.end();
+      } catch (_) {
+        res.status(404).end();
+      }
+    });
     app.use(express.static(path.resolve(process.cwd(), 'public')));
 
     app.use('/api/public', publicRoutes);
@@ -116,14 +196,20 @@ async function createApp() {
     app.use('/api/scanner', scannerRoutes);
     app.use('/api/council', councilRoutes);
     app.use('/api/admin', adminRoutes);
+    app.use('/api/affairs', affairsRoutes);
 
     app.get('/api/health', (_req, res) => {
       res.json({ ok: true, status: 'running', timestamp: new Date().toISOString() });
     });
 
     app.use((err, _req, res, _next) => {
+      const status = err.statusCode || (err.message?.includes('Only safe raster images') ? 400 : 500);
       console.error('[Server Error]', err);
-      res.status(err.statusCode || 500).json({ error: err.message || 'Internal server error' });
+      const safeMsg =
+        status >= 500 && config.isProduction
+          ? 'Internal server error. Please try again.'
+          : err.message || 'Internal server error';
+      res.status(status).json({ error: safeMsg });
     });
 
     return app;
