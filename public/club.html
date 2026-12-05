@@ -71,7 +71,7 @@
         <p class="muted" style="font-size:0.86rem;">
           New club accounts start as <strong>Pending</strong> until approved by the Super Admin. Once approved, you can publish events directly.
         </p>
-        <form id="club-register-form">
+        <form id="club-register-form" enctype="multipart/form-data">
           <div class="form-row">
             <div class="form-group">
               <label>Club Name *</label>
@@ -88,18 +88,92 @@
               </select>
             </div>
           </div>
-          <div class="form-group">
-            <label>Official Club Email *</label>
-            <input name="contact_email" type="email" required placeholder="club@amrita.edu" />
+          <div class="form-row">
+            <div class="form-group">
+              <label>Official Club Email *</label>
+              <input name="contact_email" type="email" required placeholder="club@amrita.edu" />
+            </div>
+            <div class="form-group">
+              <label>Password (min 6 chars) *</label>
+              <input name="password" type="password" required minlength="6" />
+            </div>
           </div>
-          <div class="form-group">
-            <label>Password (min 6 chars) *</label>
-            <input name="password" type="password" required minlength="6" />
+          <div class="form-row">
+            <div class="form-group">
+              <label>Club Logo (Upload PNG/JPG/WebP)</label>
+              <input name="logo_file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+            </div>
+            <div class="form-group">
+              <label>Or Club Logo URL</label>
+              <input name="logo_url" type="url" placeholder="https://..." />
+            </div>
           </div>
           <div class="form-group">
             <label>Short Description</label>
             <textarea name="description" rows="2" placeholder="What does your club organize?"></textarea>
           </div>
+
+          <!-- Club President Details -->
+          <div style="padding:12px 14px;border:1.5px solid var(--border);border-radius:12px;background:var(--bg-elevated);margin-bottom:14px;">
+            <strong style="display:block;font-size:0.88rem;margin-bottom:8px;">Club President Details *</strong>
+            <div class="form-row">
+              <div class="form-group">
+                <label>President Full Name *</label>
+                <input name="president_name" required placeholder="e.g. Aarav Nair" />
+              </div>
+              <div class="form-group">
+                <label>Roll Number</label>
+                <input name="president_roll" placeholder="e.g. AV.SC.U4CSE22001" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>President Email</label>
+                <input name="president_email" type="email" placeholder="president@amrita.edu" />
+              </div>
+              <div class="form-group">
+                <label>President Phone</label>
+                <input name="president_phone" type="tel" placeholder="10-digit mobile" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Club Faculty Advisors -->
+          <div style="padding:12px 14px;border:1.5px solid var(--border);border-radius:12px;background:var(--bg-elevated);margin-bottom:14px;">
+            <div class="flex-between" style="margin-bottom:8px;">
+              <strong style="font-size:0.88rem;">Club Faculty Advisor(s) *</strong>
+              <button type="button" id="btn-reg-add-advisor" class="btn btn-secondary btn-sm">+ Add Another Advisor</button>
+            </div>
+            <div id="reg-advisors-list">
+              <div class="reg-advisor-row" style="padding:10px;border:1px solid var(--border);border-radius:10px;background:#fff;margin-bottom:8px;">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>Advisor Name *</label>
+                    <input class="reg-adv-name" required placeholder="e.g. Dr. Rajeshwari K." />
+                  </div>
+                  <div class="form-group">
+                    <label>Designation</label>
+                    <input class="reg-adv-desig" value="Faculty Advisor" placeholder="Faculty Advisor / Co-Advisor" />
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>Department</label>
+                    <input class="reg-adv-dept" placeholder="e.g. CSE / ECE" />
+                  </div>
+                  <div class="form-group">
+                    <label>Advisor Email</label>
+                    <input class="reg-adv-email" type="email" placeholder="advisor@amrita.edu" />
+                  </div>
+                  <div class="form-group">
+                    <label>Advisor Phone</label>
+                    <input class="reg-adv-phone" type="tel" placeholder="Mobile" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <button type="submit" class="btn btn-secondary" style="width:100%;">Submit Club Registration</button>
         </form>
       </div>

@@ -4,7 +4,8 @@ const bcrypt = require('bcryptjs');
 const db = require('../db/database');
 const config = require('../config');
 const { signToken, setAuthCookie, clearAuthCookie, optionalAuth, requireAuth } = require('../middleware/auth');
-const { validateStrongPassword } = require('../middleware/security');
+const { validateStrongPassword, sanitizeSafeUrl } = require('../middleware/security');
+const { upload, persistUploadedFile } = require('../middleware/upload');
 const { sendPasswordResetEmail } = require('../services/emailService');
 
 const router = express.Router();
@@ -249,10 +250,23 @@ router.post('/login', (req, res) => {
 
 /**
  * POST /api/auth/club/register
- * Registers a new campus club. Defaults to approved = 0 (pending Super Admin approval).
+ * Registers a new campus club with its logo, Club President (in club_members),
+ * and one or more Faculty Advisors (in club_advisors). Defaults to approved = 0.
  */
-router.post('/club/register', (req, res) => {
-  const { name, category, description, contact_email, password } = req.body || {};
+router.post('/club/register', upload.single('logo_file'), async (req, res) => {
+  const {
+    name,
+    category,
+    description,
+    contact_email,
+    password,
+    logo_url = '',
+    president_name = '',
+    president_roll = '',
+    president_email = '',
+    president_phone = '',
+    advisors = '[]',
+  } = req.body || {};
 
   if (!name || !contact_email || !password) {
     return res.status(400).json({ error: 'Club name, contact email, and password are required.' });
@@ -260,7 +274,35 @@ router.post('/club/register', (req, res) => {
   if (password.length < 6) {
     return res.status(400).json({ error: 'Password must be at least 6 characters.' });
   }
-  const safeCategory = config.categories.includes(category) ? category : 'Tech';
+  if (!String(president_name).trim()) {
+    return res.status(400).json({ error: 'Club President name is required.' });
+  }
+
+  // Parse advisors array (JSON array from multipart form or direct array)
+  let advisorList = [];
+  try {
+    const parsed = Array.isArray(advisors) ? advisors : JSON.parse(advisors || '[]');
+    if (Array.isArray(parsed)) {
+      advisorList = parsed
+        .map((a) => ({
+          name: String(a?.name || '').trim(),
+          designation: String(a?.designation || 'Faculty Advisor').trim(),
+          department: String(a?.department || '').trim(),
+          email: String(a?.email || '').trim().toLowerCase(),
+          phone: String(a?.phone || '').trim(),
+        }))
+        .filter((a) => a.name);
+    }
+  } catch (_) {
+    advisorList = [];
+  }
+
+  if (!advisorList.length) {
+    return res.status(400).json({ error: 'At least one Club Faculty Advisor is required.' });
+  }
+
+  const allowedClubCats = config.categories.filter((c) => !['Fest', 'Celebration'].includes(c));
+  const safeCategory = allowedClubCats.includes(category) ? category : 'Tech';
   const existing = db.get(
     'SELECT id FROM clubs WHERE LOWER(contact_email) = LOWER(?) OR LOWER(name) = LOWER(?)',
     [contact_email.trim(), name.trim()]
@@ -269,16 +311,57 @@ router.post('/club/register', (req, res) => {
     return res.status(409).json({ error: 'A club with that name or email is already registered.' });
   }
 
+  const finalLogo = req.file ? await persistUploadedFile(req.file) : sanitizeSafeUrl(logo_url);
+  const primaryAdvisor = advisorList[0];
   const hash = bcrypt.hashSync(password, 10);
-  const result = db.run(
-    `INSERT INTO clubs (name, category, description, contact_email, password_hash, approved, can_publish_directly)
-     VALUES (?, ?, ?, ?, ?, 0, 1)`,
-    [name.trim(), safeCategory, (description || '').trim(), contact_email.trim().toLowerCase(), hash]
-  );
+
+  let clubId;
+  db.transaction((tx) => {
+    const result = tx.run(
+      `INSERT INTO clubs
+        (name, category, description, logo_url, faculty_advisor, advisor_email, contact_email, password_hash, approved, can_publish_directly)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1)`,
+      [
+        name.trim(),
+        safeCategory,
+        (description || '').trim(),
+        finalLogo,
+        primaryAdvisor.name,
+        primaryAdvisor.email,
+        contact_email.trim().toLowerCase(),
+        hash,
+      ]
+    );
+    clubId = result.lastInsertRowid;
+
+    // Save Club President into club_members
+    tx.run(
+      `INSERT INTO club_members (club_id, name, roll_number, email, phone, designation, can_login)
+       VALUES (?, ?, ?, ?, ?, 'President', 0)`,
+      [
+        clubId,
+        String(president_name).trim(),
+        String(president_roll || '').trim().toUpperCase(),
+        String(president_email || contact_email).trim().toLowerCase(),
+        String(president_phone || '').trim(),
+      ]
+    );
+
+    // Save all Club Advisors into club_advisors
+    for (const adv of advisorList) {
+      tx.run(
+        `INSERT INTO club_advisors (club_id, name, designation, department, email, phone)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [clubId, adv.name, adv.designation, adv.department, adv.email, adv.phone]
+      );
+    }
+  });
 
   res.status(201).json({
-    id: result.lastInsertRowid,
-    message: 'Club registered successfully! Your account is pending Super Admin approval before you can publish events.',
+    id: clubId,
+    logo_url: finalLogo,
+    advisors_count: advisorList.length,
+    message: 'Club registered with logo, President, and Faculty Advisor(s)! Your account is pending Super Admin approval.',
   });
 });
 

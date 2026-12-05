@@ -590,16 +590,57 @@
     }
   });
 
+  // Dynamic "+ Add Another Advisor" row on New Club Registration
+  document.getElementById('btn-reg-add-advisor')?.addEventListener('click', () => {
+    const list = document.getElementById('reg-advisors-list');
+    if (!list) return;
+    const row = document.createElement('div');
+    row.className = 'reg-advisor-row';
+    row.style.cssText = 'padding:10px;border:1px solid var(--border);border-radius:10px;background:#fff;margin-bottom:8px;';
+    row.innerHTML = `
+      <div class="flex-between" style="margin-bottom:6px;">
+        <span class="muted" style="font-size:0.78rem;font-weight:700;">Additional Faculty Advisor</span>
+        <button type="button" class="btn btn-danger btn-sm btn-rm-reg-adv">Remove</button>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Advisor Name *</label><input class="reg-adv-name" required placeholder="e.g. Dr. Suresh Babu" /></div>
+        <div class="form-group"><label>Designation</label><input class="reg-adv-desig" value="Co-Advisor" placeholder="Faculty Advisor / Co-Advisor" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Department</label><input class="reg-adv-dept" placeholder="e.g. CSE / ECE" /></div>
+        <div class="form-group"><label>Advisor Email</label><input class="reg-adv-email" type="email" placeholder="advisor@amrita.edu" /></div>
+        <div class="form-group"><label>Advisor Phone</label><input class="reg-adv-phone" type="tel" placeholder="Mobile" /></div>
+      </div>
+    `;
+    row.querySelector('.btn-rm-reg-adv')?.addEventListener('click', () => row.remove());
+    list.appendChild(row);
+  });
+
   document.getElementById('club-register-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const advisors = Array.from(document.querySelectorAll('#reg-advisors-list .reg-advisor-row'))
+      .map((row) => ({
+        name: row.querySelector('.reg-adv-name')?.value.trim() || '',
+        designation: row.querySelector('.reg-adv-desig')?.value.trim() || 'Faculty Advisor',
+        department: row.querySelector('.reg-adv-dept')?.value.trim() || '',
+        email: row.querySelector('.reg-adv-email')?.value.trim() || '',
+        phone: row.querySelector('.reg-adv-phone')?.value.trim() || '',
+      }))
+      .filter((a) => a.name);
+    fd.set('advisors', JSON.stringify(advisors));
+
     try {
       const res = await api('/api/auth/club/register', {
         method: 'POST',
-        body: Object.fromEntries(fd.entries()),
+        body: fd,
       });
       showToast(res.message, 'success');
       e.target.reset();
+      // Remove any extra advisor rows beyond the first
+      document.querySelectorAll('#reg-advisors-list .reg-advisor-row').forEach((r, idx) => {
+        if (idx > 0) r.remove();
+      });
     } catch (err) {
       showToast(err.message, 'error');
     }
