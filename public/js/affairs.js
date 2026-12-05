@@ -138,6 +138,7 @@
     if (bc) bc.textContent = TAB_TITLES[tab] || tab;
     document.getElementById('sa-sidebar')?.classList.remove('open');
     if (tab === 'reports') generateReport();
+    if (tab === 'calendar') loadShowcaseData();
   }
 
   // --- Populate category dropdowns ---
@@ -1160,7 +1161,7 @@
 
   // --- Init ---
   if (new URLSearchParams(window.location.search).get('embed') === '1') {
-    document.querySelector('.sa-sidebar-links')?.classList.add('hidden');
+    document.querySelectorAll('.sa-sidebar-links, .sa-embed-hide').forEach((el) => el.classList.add('hidden'));
   }
   buildDynamicAcademicYears();
   populateCategorySelects();

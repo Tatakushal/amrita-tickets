@@ -41,76 +41,54 @@
     </div>
   </section>
 
-  <!-- MAIN SIDEBAR WORKSPACE -->
+  <!-- TOP-DOCK EDITORIAL WORKSPACE (Matches Super Admin Command Center & Embeds Cleanly in Student Council) -->
   <div id="affairs-app-view" class="sa-layout hidden">
-    <!-- Left Maroon Sidebar -->
-    <aside id="sa-sidebar" class="sa-sidebar">
-      <div class="sa-brand">
-        <div class="sa-brand-title">AMRITA</div>
-        <div style="font-size:0.65rem;letter-spacing:0.14em;opacity:0.85;">VISHWA VIDYAPEETHAM</div>
-        <div class="sa-brand-sub">Amaravati &middot; Student Affairs</div>
-      </div>
-
-      <div class="sa-nav-label">Workspace</div>
-      <button class="sa-nav-btn active" data-tab="overview"><span>Overview</span></button>
-      <button class="sa-nav-btn" data-tab="achievements">
-        <span>Achievements</span>
-        <span id="nav-count-ach" class="sa-nav-count">0</span>
-      </button>
-      <button class="sa-nav-btn" data-tab="verification">
-        <span>Verification</span>
-        <span id="nav-count-ver" class="sa-nav-count warn">0</span>
-      </button>
-      <button class="sa-nav-btn" data-tab="reports"><span>Reports &amp; slides</span></button>
-      <button class="sa-nav-btn" data-tab="corrections"><span>Corrections</span></button>
-      <button class="sa-nav-btn" data-tab="formats"><span>Reusable formats</span></button>
-
-      <div class="sa-nav-label" style="margin-top:10px;">Campus Modules</div>
-      <button class="sa-nav-btn" data-tab="calendar"><span>Calendar &amp; reviews</span></button>
-      <button class="sa-nav-btn" data-tab="placements"><span>Placements</span></button>
-      <button class="sa-nav-btn" data-tab="hackathons"><span>Hackathons</span></button>
-      <button class="sa-nav-btn" data-tab="grace"><span>Grace marks engine</span></button>
-
-      <div class="sa-sidebar-footer">
-        <div class="sa-period-card">
-          <div class="sa-period-label">&bull; Active Reporting Period</div>
-          <div id="sidebar-ay-val" class="sa-period-val">2026–2027</div>
-          <div style="font-size:0.75rem;opacity:0.75;">Amrita Amaravati (Est. 2022)</div>
-        </div>
-        <div class="sa-sidebar-links">
-          <a href="/campus.html">Public Campus Hub &rarr;</a>
-          <a href="/council.html">Student Council Portal</a>
-          <a href="/admin.html">Super Admin Console</a>
-          <button id="btn-logout" type="button" class="sa-nav-btn" style="margin-top:6px;padding:7px 10px;font-size:0.8rem;border-color:rgba(255,255,255,0.2);">Sign Out</button>
-        </div>
-      </div>
-    </aside>
-
-    <!-- Main Right Workspace -->
-    <div class="sa-main">
-      <!-- Top Bar -->
-      <header class="sa-topbar no-print">
-        <div class="flex-gap">
-          <button type="button" id="sa-mobile-menu" class="sa-btn sa-btn-sm sa-mobile-toggle">Menu</button>
-          <div class="sa-breadcrumb">
-            Student Affairs &nbsp;/&nbsp; <strong id="sa-breadcrumb-cur">Overview</strong>
-          </div>
+    <header class="cc-header no-print">
+      <div class="cc-header-top">
+        <div class="flex-gap" style="flex-wrap:nowrap;min-width:0;">
+          <a href="/" class="cc-brand" style="text-decoration:none;">
+            <div class="cc-brand-badge">A</div>
+            <div>
+              <div class="cc-brand-title">Student Affairs</div>
+              <div class="cc-brand-sub">Amaravati &middot; <strong id="sa-breadcrumb-cur">Overview</strong></div>
+            </div>
+          </a>
           <span id="affairs-user-badge"></span>
         </div>
-        <div class="sa-topbar-right">
-          <label style="font-size:0.8rem;color:var(--sa-muted);white-space:nowrap;">Academic year</label>
-          <select id="global-ay-select">
-            <option value="all">All Years (2022–Present)</option>
-            <option value="2026-2027" selected>2026–2027</option>
-            <option value="2025-2026">2025–2026</option>
-            <option value="2024-2025">2024–2025</option>
-            <option value="2023-2024">2023–2024</option>
-            <option value="2022-2023">2022–2023</option>
-          </select>
-          <button type="button" id="btn-top-add-ach" class="sa-btn sa-btn-primary editor-only">+ Add achievement</button>
-        </div>
-      </header>
 
+        <div class="cc-header-actions">
+          <a href="/campus.html" target="_top" class="cc-portal-link sa-embed-hide">Campus Hub</a>
+          <a href="/council.html" target="_top" class="cc-portal-link sa-embed-hide">Council</a>
+          <select id="global-ay-select" aria-label="Academic Year">
+            <option value="all">All Years (2022–Present)</option>
+            <option value="2026-2027" selected>AY 2026–2027</option>
+          </select>
+          <button type="button" id="btn-top-add-ach" class="sa-btn sa-btn-primary editor-only">+ Add Achievement</button>
+          <button id="btn-logout" type="button" class="sa-btn sa-btn-sm sa-embed-hide">Sign Out</button>
+        </div>
+      </div>
+
+      <nav class="cc-nav-strip" aria-label="Student Affairs Navigation">
+        <button class="sa-nav-btn active" data-tab="overview"><span>Overview</span></button>
+        <button class="sa-nav-btn" data-tab="achievements">
+          <span>Achievements</span>
+          <span id="nav-count-ach" class="sa-nav-count">0</span>
+        </button>
+        <button class="sa-nav-btn" data-tab="verification">
+          <span>Verification</span>
+          <span id="nav-count-ver" class="sa-nav-count warn">0</span>
+        </button>
+        <button class="sa-nav-btn" data-tab="calendar"><span>Calendar &amp; Reviews</span></button>
+        <button class="sa-nav-btn" data-tab="placements"><span>Placements</span></button>
+        <button class="sa-nav-btn" data-tab="hackathons"><span>Hackathons</span></button>
+        <button class="sa-nav-btn" data-tab="grace"><span>Grace Marks</span></button>
+        <button class="sa-nav-btn" data-tab="reports"><span>Reports &amp; Slides</span></button>
+        <button class="sa-nav-btn" data-tab="corrections"><span>Corrections</span></button>
+        <button class="sa-nav-btn" data-tab="formats"><span>Formats</span></button>
+      </nav>
+    </header>
+
+    <div class="sa-main">
       <main class="sa-content">
 
         <!-- =================================================================
@@ -746,6 +724,7 @@
     </div>
   </div>
 
+  <script src="/socket.io/socket.io.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/affairs.js"></script>
 </body>
