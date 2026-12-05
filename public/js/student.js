@@ -2,6 +2,10 @@
   const { api, escapeHtml, showToast, loadBranding, formatDate, policyLabel } = window.App;
 
   const grid = document.getElementById('events-grid');
+  const festSection = document.getElementById('fest-section');
+  const festGrid = document.getElementById('fest-grid');
+  const festCountEl = document.getElementById('fest-count');
+  const regularHeader = document.getElementById('regular-events-header');
   const countEl = document.getElementById('event-count');
   const filterQ = document.getElementById('filter-q');
   const filterCat = document.getElementById('filter-category');
@@ -57,19 +61,107 @@
     grid.innerHTML = '<div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div>';
     try {
       const { events } = await api(`/api/public/events?${params.toString()}`);
-      countEl.textContent = `${events.length} event${events.length === 1 ? '' : 's'} available`;
 
+      const festEvents = events.filter((ev) => String(ev.category || '').toLowerCase() === 'fest');
+      const regularEvents = events.filter((ev) => String(ev.category || '').toLowerCase() !== 'fest');
+
+      // Render separate flagship Fest Showcase section when Fest events exist
+      if (festSection && festGrid) {
+        if (festEvents.length) {
+          festSection.style.display = 'block';
+          if (festCountEl) {
+            festCountEl.textContent = `${festEvents.length} Official Fest${festEvents.length === 1 ? '' : 's'}`;
+          }
+          festGrid.innerHTML = festEvents
+            .map((ev) => {
+              const remaining = Math.max(0, ev.capacity - ev.booked_count);
+              const soldOut = remaining === 0;
+              const pct = ev.capacity > 0 ? Math.min(100, Math.round((ev.booked_count / ev.capacity) * 100)) : 0;
+              const priceBadge = ev.is_paid ? `₹${ev.ticket_price}` : 'FREE PASS';
+              const bannerHtml = ev.banner
+                ? `<img src="${escapeHtml(ev.banner)}" alt="${escapeHtml(ev.title)}" />`
+                : '';
+
+              return `
+                <article class="fest-card">
+                  <div class="fest-poster">
+                    ${bannerHtml}
+                    <div class="poster-top">
+                      <span class="fest-ribbon">&#9733; Official Fest</span>
+                      <span class="date-chip">${escapeHtml(formatDate(ev.event_date))}</span>
+                    </div>
+                    <div class="poster-badges">
+                      <span class="pill ${soldOut ? 'pill-danger' : 'pill-success'}">${soldOut ? 'Sold Out' : `${remaining} passes left`}</span>
+                      <span class="pill pill-primary">${escapeHtml(policyLabel(ev.seating_policy))}</span>
+                    </div>
+                  </div>
+                  <div class="fest-body">
+                    <div class="fest-host-row">
+                      <span class="fest-host-tag">Presented by ${escapeHtml(ev.club_name || 'Student Council')}</span>
+                      ${ev.allow_group_booking ? `<span class="pill pill-info">Groups up to ${ev.max_group_size}</span>` : ''}
+                    </div>
+                    <h3 class="fest-title">${escapeHtml(ev.title)}</h3>
+                    ${ev.description ? `<p class="fest-desc">${escapeHtml(ev.description)}</p>` : ''}
+                    <div class="fest-meta-grid">
+                      <div class="fest-meta-box">
+                        <span class="fest-meta-label">Date &amp; Time</span>
+                        <span class="fest-meta-val">${escapeHtml(formatDate(ev.event_date))} &middot; ${escapeHtml(ev.start_time)} – ${escapeHtml(ev.end_time)}</span>
+                      </div>
+                      <div class="fest-meta-box">
+                        <span class="fest-meta-label">Venue</span>
+                        <span class="fest-meta-val">${escapeHtml(ev.venue_name)}</span>
+                      </div>
+                    </div>
+                    <div class="fest-progress-wrap">
+                      <div class="flex-between" style="font-size:0.78rem;">
+                        <span class="muted"><strong>${ev.booked_count}</strong> / ${ev.capacity} passes claimed</span>
+                        <strong style="color:var(--primary);">${pct}% filled</strong>
+                      </div>
+                      <div class="fest-progress-bar">
+                        <div class="fest-progress-fill" style="width:${pct}%;"></div>
+                      </div>
+                    </div>
+                    <div class="fest-footer">
+                      <span class="fest-price-stamp">${priceBadge}</span>
+                      <a href="/event.html?id=${ev.id}" class="btn btn-primary fest-cta">
+                        ${soldOut ? 'View Fest Details' : 'Book Fest Pass &rarr;'}
+                      </a>
+                    </div>
+                  </div>
+                </article>
+              `;
+            })
+            .join('');
+        } else {
+          festSection.style.display = 'none';
+          festGrid.innerHTML = '';
+        }
+      }
+
+      // If no events match at all
       if (!events.length) {
+        if (regularHeader) regularHeader.style.display = 'flex';
+        countEl.textContent = '0 events available';
         grid.innerHTML = `
           <div class="card" style="grid-column:1/-1;text-align:center;padding:42px;">
             <h3 style="margin:0 0 8px;">No matching events found</h3>
-            <p class="muted" style="margin:0;">Try clearing your filters or check back soon for new club events.</p>
+            <p class="muted" style="margin:0;">Try clearing your filters or check back soon for new campus events.</p>
           </div>`;
         return;
       }
 
-      grid.innerHTML = events
-        .map((ev, idx) => {
+      // If only Fest events matched (e.g. user clicked "Fest" category pill), hide empty regular section
+      if (!regularEvents.length) {
+        if (regularHeader) regularHeader.style.display = 'none';
+        grid.innerHTML = '';
+        return;
+      }
+
+      if (regularHeader) regularHeader.style.display = 'flex';
+      countEl.textContent = `${regularEvents.length} event${regularEvents.length === 1 ? '' : 's'} available`;
+
+      grid.innerHTML = regularEvents
+        .map((ev) => {
           const remaining = Math.max(0, ev.capacity - ev.booked_count);
           const soldOut = remaining === 0;
           const pct = ev.capacity > 0 ? Math.min(100, Math.round((ev.booked_count / ev.capacity) * 100)) : 0;

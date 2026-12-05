@@ -54,7 +54,19 @@
       <button id="btn-clear-filters" class="btn btn-secondary">Reset</button>
     </section>
 
-    <div class="flex-between" style="margin-bottom:16px;">
+    <!-- Dedicated Official Campus Fest Showcase (Student Council Exclusive) -->
+    <section id="fest-section" class="fest-showcase" style="display:none;">
+      <div class="fest-section-header">
+        <div>
+          <span class="fest-kicker">Official Campus Flagship &bull; Student Council</span>
+          <h2 style="margin:6px 0 0;font-size:1.55rem;letter-spacing:-0.02em;">Campus Fests</h2>
+        </div>
+        <span id="fest-count" class="pill pill-warning" style="font-size:0.76rem;padding:5px 12px;"></span>
+      </div>
+      <div id="fest-grid" class="fest-grid"></div>
+    </section>
+
+    <div id="regular-events-header" class="flex-between" style="margin-bottom:16px;">
       <h2 style="margin:0;font-size:1.25rem;">Upcoming Campus Events</h2>
       <span id="event-count" class="muted" style="font-size:0.88rem;">Loading...</span>
     </div>
