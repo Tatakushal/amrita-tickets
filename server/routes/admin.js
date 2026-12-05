@@ -4,6 +4,7 @@ const db = require('../db/database');
 const config = require('../config');
 const { requireAuth, signToken, setAuthCookie } = require('../middleware/auth');
 const { upload } = require('../middleware/upload');
+const { sendEventDecisionEmail } = require('../services/emailService');
 const { generateVenueSeats, parseCustomRowCounts } = require('../db/seed');
 
 const router = express.Router();
@@ -457,6 +458,19 @@ router.post('/events/:id/review', (req, res) => {
      VALUES (?, ?, ?, ?, ?, ?)`,
     [event.club_id, eventId, notifType, notifTitle, notifMessage, reviewer]
   );
+
+  // Also notify the club via email (non-blocking)
+  if (event.club_email) {
+    sendEventDecisionEmail({
+      to: event.club_email,
+      clubName: event.club_name,
+      eventTitle: event.title,
+      eventDate: event.event_date,
+      decision: notifType,
+      reviewer,
+      note: cleanNote,
+    }).catch(() => {});
+  }
 
   const io = req.app.get('io');
   if (io) {

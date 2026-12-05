@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db/database');
 const { requireAuth } = require('../middleware/auth');
+const { sendEventDecisionEmail } = require('../services/emailService');
 
 const router = express.Router();
 
@@ -186,6 +187,48 @@ router.patch('/events/:id', (req, res) => {
      WHERE id = ?`,
     [nextStatus, nextRecheck, nextNote, reviewer, eventId]
   );
+
+  // Notify the respective club whenever Student Council Head approves or rejects an event
+  if (status && status !== event.status && (nextStatus === 'published' || nextStatus === 'cancelled')) {
+    const clubRow = db.get('SELECT name, contact_email FROM clubs WHERE id = ?', [event.club_id]);
+    const notifType = nextStatus === 'published' ? 'approved' : 'rejected';
+    const notifTitle =
+      nextStatus === 'published'
+        ? `Event Approved: ${event.title}`
+        : `Event Not Approved: ${event.title}`;
+    const notifMessage =
+      nextStatus === 'published'
+        ? `Your event "${event.title}" (${event.event_date}) has been approved and published live by ${reviewer}.${nextNote ? ` Note: ${nextNote}` : ''}`
+        : `Your event "${event.title}" (${event.event_date}) was not approved by ${reviewer}.${nextNote ? ` Reason: ${nextNote}` : ''}`;
+
+    db.run(
+      `INSERT INTO club_notifications (club_id, event_id, type, title, message, created_by)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [event.club_id, eventId, notifType, notifTitle, notifMessage, reviewer]
+    );
+
+    if (clubRow?.contact_email) {
+      sendEventDecisionEmail({
+        to: clubRow.contact_email,
+        clubName: clubRow.name,
+        eventTitle: event.title,
+        eventDate: event.event_date,
+        decision: notifType,
+        reviewer,
+        note: nextNote,
+      }).catch(() => {});
+    }
+
+    const ioNotif = req.app.get('io');
+    if (ioNotif) {
+      ioNotif.emit(`club:notification:${event.club_id}`, {
+        eventId,
+        type: notifType,
+        title: notifTitle,
+        message: notifMessage,
+      });
+    }
+  }
 
   const io = req.app.get('io');
   if (io) {

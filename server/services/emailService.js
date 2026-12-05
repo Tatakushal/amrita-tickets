@@ -336,9 +336,46 @@ async function sendPasswordResetEmail({ to, name, code }) {
   }
 }
 
+/**
+ * Sends an email notification to a club when their event is approved or rejected.
+ */
+async function sendEventDecisionEmail({ to, clubName, eventTitle, eventDate, decision, reviewer, note }) {
+  if (!to) return { ok: false, skipped: true };
+  try {
+    const transporter = await getTransporter();
+    const settings = db.getSettings();
+    const collegeName = settings.college_name || 'Amrita Vishwa Vidyapeetham (Amaravati)';
+    const isApproved = decision === 'approved';
+    const accent = isApproved ? '#1f7a5c' : '#b91c1c';
+    const heading = isApproved ? `Event Approved: ${eventTitle}` : `Event Not Approved: ${eventTitle}`;
+    const html = `
+      <div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e6dfd4;border-radius:12px;">
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:${accent};font-weight:700;">${collegeName} · Event Review Update</div>
+        <h2 style="margin:8px 0 12px;color:#1f1b1a;">${heading}</h2>
+        <p style="margin:0 0 10px;">Hello <strong>${clubName || 'Club Organizer'}</strong>,</p>
+        <p style="margin:0 0 12px;">Your event <strong>${eventTitle}</strong> (${eventDate}) has been <strong>${isApproved ? 'approved and published live' : 'rejected'}</strong> by ${reviewer}.</p>
+        ${note ? `<div style="background:#faf5ec;border-left:4px solid ${accent};padding:12px 14px;border-radius:6px;margin-bottom:12px;"><strong>${isApproved ? 'Note' : 'Reason'}:</strong> ${note}</div>` : ''}
+        <p style="font-size:12px;color:#665f58;margin:0;">Open your Club Portal to view details and notifications.</p>
+      </div>`;
+    const info = await transporter.sendMail({
+      from: config.smtp.from,
+      to,
+      subject: `[${isApproved ? 'Approved' : 'Not Approved'}] ${eventTitle} – ${collegeName}`,
+      html,
+    });
+    const previewUrl = nodemailer.getTestMessageUrl(info);
+    if (previewUrl) console.log(`[Email] Event decision preview for ${to}: ${previewUrl}`);
+    return { ok: true, previewUrl: previewUrl || null };
+  } catch (err) {
+    console.error('[Email] Failed to send event decision email:', err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
 module.exports = {
   sendBookingConfirmationEmail,
   sendSeatAssignedEmail,
   sendGraceMarksEmail,
   sendPasswordResetEmail,
+  sendEventDecisionEmail,
 };
