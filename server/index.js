@@ -238,6 +238,10 @@ async function startServer() {
   });
 
   server.listen(config.port, () => {
+    // Run daily rolling DB backup & expired-token cleanup on startup and every 24h
+    db.runDailyBackupAndMaintenance();
+    setInterval(() => db.runDailyBackupAndMaintenance(), 24 * 60 * 60 * 1000).unref();
+
     console.log(`\n=============================================================`);
     console.log(`  Amrita Vishwa Vidyapeetham Ticketing Platform`);
     console.log(`  Running at: http://localhost:${config.port}`);

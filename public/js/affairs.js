@@ -56,10 +56,48 @@
   };
 
   // --- Helpers ---
+  function getCurrentAcademicYear() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth() + 1; // 1-12
+    return m >= 6 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
+  }
+
+  function buildDynamicAcademicYears() {
+    const now = new Date();
+    const maxStartYear = now.getFullYear() + 1;
+    const currentAY = getCurrentAcademicYear();
+    state.activeAY = currentAY;
+
+    const ayList = [];
+    for (let y = maxStartYear; y >= 2022; y--) {
+      ayList.push(`${y}-${y + 1}`);
+    }
+
+    const globalSel = document.getElementById('global-ay-select');
+    if (globalSel) {
+      globalSel.innerHTML =
+        `<option value="all">All Years (2022–Present)</option>` +
+        ayList
+          .map((ay) => `<option value="${ay}" ${ay === currentAY ? 'selected' : ''}>AY ${ay.replace('-', '–')}</option>`)
+          .join('');
+    }
+    const regSel = document.getElementById('reg-filter-ay');
+    if (regSel) {
+      regSel.innerHTML =
+        `<option value="">All academic years</option>` +
+        ayList.map((ay) => `<option value="${ay}">${ay}</option>`).join('') +
+        `<option value="Unknown">Unknown</option>`;
+    }
+    const ayVal = document.getElementById('sidebar-ay-val');
+    if (ayVal) ayVal.textContent = currentAY.replace('-', '–');
+  }
+
   function buildYearOptions(selectEl, startYear = 2022) {
+    if (!selectEl) return;
     const now = new Date().getFullYear();
     const years = [];
-    for (let y = now + 1; y >= startYear; y--) years.push(y);
+    for (let y = now + 2; y >= startYear; y--) years.push(y);
     selectEl.innerHTML = years.map((y) => `<option value="${y}" ${y === now ? 'selected' : ''}>${y}</option>`).join('');
   }
 
@@ -1118,6 +1156,7 @@
   if (new URLSearchParams(window.location.search).get('embed') === '1') {
     document.querySelector('.sa-sidebar-links')?.classList.add('hidden');
   }
+  buildDynamicAcademicYears();
   populateCategorySelects();
   buildYearOptions(document.getElementById('grace-calc-year'), 2022);
   buildYearOptions(document.getElementById('rep-year'), 2022);

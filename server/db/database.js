@@ -370,11 +370,48 @@ function exportDatabaseBuffer() {
   return Buffer.from(sqlDb.export());
 }
 
+/**
+ * Automated daily rolling backup & DB hygiene (keeps last 14 daily snapshots
+ * in <dbDir>/backups and prunes expired password reset tokens so the app
+ * runs cleanly for 5+ years without manual maintenance).
+ */
+function runDailyBackupAndMaintenance() {
+  if (!sqlDb || process.env.VERCEL) return;
+  try {
+    // 1. Prune expired/used password reset tokens older than 7 days
+    sqlDb.run(
+      `DELETE FROM password_reset_tokens WHERE used = 1 OR datetime(expires_at) < datetime('now', '-7 days')`
+    );
+
+    // 2. Write today's snapshot if not already written
+    const backupDir = path.join(path.dirname(config.dbPath), 'backups');
+    if (!fs.existsSync(backupDir)) fs.mkdirSync(backupDir, { recursive: true });
+    const stamp = new Date().toISOString().slice(0, 10);
+    const targetFile = path.join(backupDir, `amrita-backup-${stamp}.sqlite`);
+    if (!fs.existsSync(targetFile)) {
+      fs.writeFileSync(targetFile, Buffer.from(sqlDb.export()));
+    }
+
+    // 3. Keep only the 14 most recent daily backups so disk never fills up
+    const files = fs
+      .readdirSync(backupDir)
+      .filter((f) => f.startsWith('amrita-backup-') && f.endsWith('.sqlite'))
+      .sort()
+      .reverse();
+    for (const oldFile of files.slice(14)) {
+      try { fs.unlinkSync(path.join(backupDir, oldFile)); } catch (_) {}
+    }
+  } catch (err) {
+    console.warn('[Maintenance] Backup sweep warning:', err.message);
+  }
+}
+
 module.exports = {
   initDatabase,
   syncFromBlob,
   flushToBlob,
   exportDatabaseBuffer,
+  runDailyBackupAndMaintenance,
   isDirty: () => dirty,
   isBlobSyncEnabled,
   all,
