@@ -164,7 +164,9 @@
         heroEl.style.backgroundPosition = 'center';
       }
 
+      heroEl.classList.toggle('is-compulsory', Boolean(currentEvent.is_compulsory));
       heroEl.innerHTML = `
+        ${currentEvent.is_compulsory ? `<span class="compulsory-corner-tag" title="Compulsory for ${escapeHtml(currentEvent.compulsory_for || 'All Students')}">Compulsory &middot; ${escapeHtml(currentEvent.compulsory_for || 'All Students')}</span>` : ''}
         <div class="flex-gap" style="margin-bottom:10px;">
           <span class="pill pill-primary">${escapeHtml(currentEvent.category)}</span>
           <span class="pill pill-muted">${escapeHtml(currentEvent.club_name)}</span>

@@ -97,8 +97,13 @@
                 ? `<img src="${escapeHtml(ev.banner)}" alt="${escapeHtml(ev.title)}" />`
                 : '';
 
+              const compulsoryCornerHtml = ev.is_compulsory
+                ? `<span class="compulsory-corner-tag" title="Compulsory for ${escapeHtml(ev.compulsory_for || 'All Students')}">Compulsory${ev.compulsory_for && ev.compulsory_for !== 'All Students' ? ` &middot; ${escapeHtml(ev.compulsory_for)}` : ''}</span>`
+                : '';
+
               return `
-                <article class="fest-card">
+                <article class="fest-card ${ev.is_compulsory ? 'is-compulsory' : ''}">
+                  ${compulsoryCornerHtml}
                   <div class="fest-poster">
                     ${bannerHtml}
                     <div class="poster-top">
@@ -203,8 +208,13 @@
             ? `<img src="${escapeHtml(ev.banner)}" alt="${escapeHtml(ev.title)}" />`
             : '';
 
+          const compulsoryCornerHtml = ev.is_compulsory
+            ? `<span class="compulsory-corner-tag" title="Compulsory for ${escapeHtml(ev.compulsory_for || 'All Students')}">Compulsory</span>`
+            : '';
+
           return `
-            <article class="event-card">
+            <article class="event-card ${ev.is_compulsory ? 'is-compulsory' : ''}">
+              ${compulsoryCornerHtml}
               <div class="event-poster ${catClass}">
                 ${bannerHtml}
                 <div class="poster-top">
