@@ -81,9 +81,16 @@
           </div>
           <form id="council-fest-form" class="hidden" enctype="multipart/form-data" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
             <div class="form-row">
-              <div class="form-group"><label>Fest Title *</label><input name="title" required placeholder="e.g. Anokha Amaravati Fest 2026" /></div>
+              <div class="form-group"><label>Fest Title *</label><input name="title" required placeholder="e.g. Sargamrita / Anokha Fest 2026" /></div>
               <div class="form-group"><label>Venue *</label><select name="venue_id" id="council-fest-venue" required></select></div>
-              <div class="form-group"><label>Capacity *</label><input name="capacity" type="number" min="1" required placeholder="e.g. 200" /></div>
+              <div class="form-group">
+                <label>Entry Mode *</label>
+                <select name="requires_qr" id="council-fest-requires-qr">
+                  <option value="1">QR Pass &amp; Seat Allocation</option>
+                  <option value="0">Open Entry — No QR Needed (Celebrations / Selections)</option>
+                </select>
+              </div>
+              <div class="form-group"><label>Capacity</label><input name="capacity" type="number" min="1" placeholder="Auto from venue" /></div>
             </div>
             <div class="form-row">
               <div class="form-group"><label>Date *</label><input name="event_date" type="date" required /></div>

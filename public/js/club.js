@@ -891,6 +891,17 @@
     }
   });
 
+  // Hide seat/QR-only settings when creating an Open Entry (No QR) event
+  const clubReqQr = document.getElementById('club-requires-qr');
+  const clubQrWrap = document.getElementById('club-qr-settings-wrap');
+  if (clubReqQr && clubQrWrap) {
+    const syncQrWrap = () => {
+      clubQrWrap.classList.toggle('hidden', clubReqQr.value === '0');
+    };
+    clubReqQr.addEventListener('change', syncQrWrap);
+    syncQrWrap();
+  }
+
   (async () => {
     await loadBranding();
     await checkSession();

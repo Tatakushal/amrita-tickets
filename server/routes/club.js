@@ -373,6 +373,7 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
     ticket_price = '0',
     banner_url = '',
     status: requestedStatus,
+    requires_qr = '1',
     excluded_seat_ids = '[]',
     seat_overrides = '{}',
     organizer_member_ids = '[]',
@@ -468,14 +469,16 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
   const banner = req.file ? `/uploads/${req.file.filename}` : String(banner_url || '').trim();
   const groupAllowed = allow_group_booking === true || allow_group_booking === 'true' || allow_group_booking === '1' ? 1 : 0;
   const paidFlag = is_paid === true || is_paid === 'true' || is_paid === '1' ? 1 : 0;
+  const requiresQrFlag =
+    requires_qr === false || requires_qr === 'false' || requires_qr === '0' || requires_qr === 0 ? 0 : 1;
 
   const createdId = db.transaction((tx) => {
     const result = tx.run(
       `INSERT INTO events
         (club_id, venue_id, title, category, description, banner, event_date, start_time, end_time,
          status, capacity, allocation_mode, seating_policy, allow_group_booking, max_group_size,
-         is_paid, ticket_price, currency)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'INR')`,
+         is_paid, ticket_price, currency, requires_qr)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'INR', ?)`,
       [
         club.id,
         venue.id,
@@ -490,10 +493,11 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
         finalCapacity,
         finalAllocMode,
         finalSeatingPolicy,
-        groupAllowed,
+        requiresQrFlag ? groupAllowed : 0,
         Math.min(10, Math.max(1, Number(max_group_size) || 4)),
-        paidFlag,
-        paidFlag ? Math.max(0, Number(ticket_price) || 0) : 0,
+        requiresQrFlag ? paidFlag : 0,
+        requiresQrFlag && paidFlag ? Math.max(0, Number(ticket_price) || 0) : 0,
+        requiresQrFlag,
       ]
     );
     const eventId = result.lastInsertRowid;

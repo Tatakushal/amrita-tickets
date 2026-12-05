@@ -309,6 +309,7 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
     max_group_size = '4',
     is_paid = '0',
     ticket_price = '0',
+    requires_qr = '1',
     banner_url = '',
   } = req.body || {};
 
@@ -351,6 +352,8 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
   const canPublishDirect = req.auth.role === 'super_admin' || Boolean(req.auth.is_head);
   const finalStatus = canPublishDirect ? 'published' : 'pending';
   const finalPolicy = ['mixed', 'gender_split_lr', 'venue_zones'].includes(seating_policy) ? seating_policy : 'mixed';
+  const requiresQrFlag =
+    requires_qr === false || requires_qr === 'false' || requires_qr === '0' || requires_qr === 0 ? 0 : 1;
   const finalBanner = req.file ? await persistUploadedFile(req.file) : String(banner_url || '').trim();
 
   let eventId;
@@ -358,8 +361,8 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
     const result = tx.run(
       `INSERT INTO events
         (club_id, venue_id, title, category, description, banner, event_date, start_time, end_time,
-         capacity, allocation_mode, seating_policy, allow_group_booking, max_group_size, is_paid, ticket_price, status, reviewed_by)
-       VALUES (?, ?, ?, 'Fest', ?, ?, ?, ?, ?, ?, 'next_available', ?, ?, ?, ?, ?, ?, ?)`,
+         capacity, allocation_mode, seating_policy, allow_group_booking, max_group_size, is_paid, ticket_price, status, reviewed_by, requires_qr)
+       VALUES (?, ?, ?, 'Fest', ?, ?, ?, ?, ?, ?, 'next_available', ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         councilClub.id,
         venue.id,
@@ -371,12 +374,13 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
         String(end_time).trim(),
         finalCapacity,
         finalPolicy,
-        allow_group_booking === '1' || allow_group_booking === true ? 1 : 0,
+        requiresQrFlag && (allow_group_booking === '1' || allow_group_booking === true) ? 1 : 0,
         Math.min(10, Math.max(1, Number(max_group_size) || 4)),
-        is_paid === '1' || is_paid === true ? 1 : 0,
-        Math.max(0, Number(ticket_price) || 0),
+        requiresQrFlag && (is_paid === '1' || is_paid === true) ? 1 : 0,
+        requiresQrFlag ? Math.max(0, Number(ticket_price) || 0) : 0,
         finalStatus,
         canPublishDirect ? `${req.auth.name} (Council Head)` : '',
+        requiresQrFlag,
       ]
     );
     eventId = result.lastInsertRowid;

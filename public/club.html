@@ -166,6 +166,13 @@
 
           <div class="form-row">
             <div class="form-group">
+              <label>Entry Mode *</label>
+              <select name="requires_qr" id="club-requires-qr">
+                <option value="1">QR Pass &amp; Seat Allocation (Auditorium / Ticketed)</option>
+                <option value="0">Open Entry — No QR Needed (Interviews, Selections, Festival Celebrations)</option>
+              </select>
+            </div>
+            <div class="form-group">
               <label>Date *</label>
               <input name="event_date" type="date" required />
             </div>
@@ -177,38 +184,40 @@
               <label>End Time *</label>
               <input name="end_time" type="time" required value="13:00" />
             </div>
-            <div class="form-group">
-              <label>Capacity (Max = Venue Seats)</label>
-              <input name="capacity" type="number" min="1" placeholder="Auto from venue" />
-            </div>
           </div>
 
-          <div class="form-row">
-            <div class="form-group">
-              <label>Seat Allocation Mode</label>
-              <select name="allocation_mode">
-                <option value="next_available">Next-Available at Check-In (Default)</option>
-                <option value="designated">Designated Seat Selection</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>Seating Policy</label>
-              <select name="seating_policy">
-                <option value="mixed">Open / Mixed Seating</option>
-                <option value="gender_split_lr">Gender-Split (Male Left / Female Right)</option>
-                <option value="venue_zones">Use Venue Custom Zones</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>Group Bookings</label>
-              <select name="allow_group_booking">
-                <option value="0">Individual Only (1 per booking)</option>
-                <option value="1">Allow Group Bookings</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>Max Group Size</label>
-              <input name="max_group_size" type="number" min="1" max="10" value="4" />
+          <div id="club-qr-settings-wrap">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Capacity (Max = Venue Seats)</label>
+                <input name="capacity" type="number" min="1" placeholder="Auto from venue" />
+              </div>
+              <div class="form-group">
+                <label>Seat Allocation Mode</label>
+                <select name="allocation_mode">
+                  <option value="next_available">Next-Available at Check-In (Default)</option>
+                  <option value="designated">Designated Seat Selection</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Seating Policy</label>
+                <select name="seating_policy">
+                  <option value="mixed">Open / Mixed Seating</option>
+                  <option value="gender_split_lr">Gender-Split (Male Left / Female Right)</option>
+                  <option value="venue_zones">Use Venue Custom Zones</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Group Bookings</label>
+                <select name="allow_group_booking">
+                  <option value="0">Individual Only (1 per booking)</option>
+                  <option value="1">Allow Group Bookings</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Max Group Size</label>
+                <input name="max_group_size" type="number" min="1" max="10" value="4" />
+              </div>
             </div>
           </div>
 

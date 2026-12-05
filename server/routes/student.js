@@ -76,6 +76,12 @@ router.post('/book', async (req, res) => {
     return res.status(404).json({ error: 'This event is not open for booking.' });
   }
 
+  if (event.requires_qr === 0) {
+    return res.status(400).json({
+      error: 'This is an open-entry campus event — no QR ticket booking is required. Simply walk in at the venue!',
+    });
+  }
+
   const rawList = Array.isArray(attendees) && attendees.length > 0 ? attendees : [singleAttendee];
 
   if (rawList.length > 1) {

@@ -138,8 +138,9 @@
       currentEvent = data.event;
       currentSeats = data.seats;
 
+      const isOpenEntry = currentEvent.requires_qr === 0;
       const remaining = Math.max(0, currentEvent.capacity - currentEvent.booked_count);
-      const soldOut = remaining === 0 || currentEvent.status !== 'published';
+      const soldOut = !isOpenEntry && (remaining === 0 || currentEvent.status !== 'published');
 
       if (currentEvent.banner) {
         heroEl.style.backgroundImage = `linear-gradient(to right, rgba(11,15,25,0.92), rgba(11,15,25,0.68)), url('${currentEvent.banner}')`;
@@ -151,19 +152,51 @@
         <div class="flex-gap" style="margin-bottom:10px;">
           <span class="pill pill-primary">${escapeHtml(currentEvent.category)}</span>
           <span class="pill pill-muted">${escapeHtml(currentEvent.club_name)}</span>
-          <span class="pill ${soldOut ? 'pill-danger' : 'pill-success'}">${soldOut ? 'Closed / Sold Out' : `${remaining} seats remaining`}</span>
+          <span class="pill ${soldOut ? 'pill-danger' : 'pill-success'}">${isOpenEntry ? 'Open Entry • No QR Pass Needed' : soldOut ? 'Closed / Sold Out' : `${remaining} seats remaining`}</span>
         </div>
         <h1>${escapeHtml(currentEvent.title)}</h1>
         <p style="margin-top:8px;">
           📅 <strong>${escapeHtml(formatDate(currentEvent.event_date))}</strong> &bull; ${escapeHtml(currentEvent.start_time)} – ${escapeHtml(currentEvent.end_time)}<br />
           📍 <strong>${escapeHtml(currentEvent.venue_name)}</strong> (${escapeHtml(currentEvent.venue_location)})<br />
-          💺 ${escapeHtml(policyLabel(currentEvent.seating_policy))} &bull; Mode: <strong>${currentEvent.allocation_mode === 'designated' ? 'Designated Seat' : 'Next-Available at Check-In'}</strong>
+          ${
+            isOpenEntry
+              ? '🎟️ <strong>Open Campus Walk-In</strong> &bull; No QR ticket or prior seat booking required'
+              : `💺 ${escapeHtml(policyLabel(currentEvent.seating_policy))} &bull; Mode: <strong>${currentEvent.allocation_mode === 'designated' ? 'Designated Seat' : 'Next-Available at Check-In'}</strong>`
+          }
         </p>
       `;
 
       descEl.textContent = currentEvent.description || 'No description provided.';
-      if (capPill) capPill.textContent = `${currentEvent.booked_count} / ${currentEvent.capacity} Booked`;
-      pricePill.textContent = currentEvent.is_paid ? `₹${currentEvent.ticket_price}` : 'FREE';
+      if (capPill) capPill.textContent = isOpenEntry ? 'Open Entry • No QR' : `${currentEvent.booked_count} / ${currentEvent.capacity} Booked`;
+      pricePill.textContent = isOpenEntry ? 'OPEN ENTRY' : currentEvent.is_paid ? `₹${currentEvent.ticket_price}` : 'FREE';
+
+      if (isOpenEntry) {
+        const panel = document.getElementById('booking-panel');
+        if (panel) {
+          panel.innerHTML = `
+            <div class="flex-between" style="margin-bottom:12px;">
+              <h3 style="margin:0;">Open Campus Entry</h3>
+              <span class="pill pill-success">No QR Needed</span>
+            </div>
+            <div class="seat-reveal-box" style="text-align:left;margin-bottom:14px;">
+              <div style="font-size:0.78rem;text-transform:uppercase;color:#24664b;font-weight:700;">Walk-In Event</div>
+              <h3 style="margin:6px 0 8px;color:#1a4d38;">No QR ticket booking is required!</h3>
+              <p style="margin:0;font-size:0.88rem;color:var(--text);">
+                Simply arrive at <strong>${escapeHtml(currentEvent.venue_name)}</strong> (${escapeHtml(currentEvent.venue_location)}) on
+                <strong>${escapeHtml(formatDate(currentEvent.event_date))}</strong> between <strong>${escapeHtml(currentEvent.start_time)} – ${escapeHtml(currentEvent.end_time)}</strong>.
+              </p>
+            </div>
+            <p class="muted" style="font-size:0.84rem;margin:0 0 14px;">
+              Check the event description on the left for any reporting instructions, audition/interview guidelines, or items to bring.
+            </p>
+            <div class="flex-gap">
+              <a href="/" class="btn btn-secondary btn-sm">&larr; Back to All Events</a>
+              <a href="/campus.html" class="btn btn-primary btn-sm">View on Academic Calendar</a>
+            </div>
+          `;
+        }
+        return;
+      }
 
       if (currentEvent.allow_group_booking && currentEvent.max_group_size > 1) {
         groupControls.classList.remove('hidden');
