@@ -365,10 +365,16 @@ async function initDatabase() {
   initialized = true;
 }
 
+function exportDatabaseBuffer() {
+  if (!sqlDb) return Buffer.alloc(0);
+  return Buffer.from(sqlDb.export());
+}
+
 module.exports = {
   initDatabase,
   syncFromBlob,
   flushToBlob,
+  exportDatabaseBuffer,
   isDirty: () => dirty,
   isBlobSyncEnabled,
   all,

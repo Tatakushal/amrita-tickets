@@ -567,4 +567,16 @@ router.put('/settings', (req, res) => {
   res.json({ ok: true, settings: db.getSettings() });
 });
 
+/**
+ * GET /api/admin/backup/sqlite
+ * Downloads a complete snapshot of the live SQLite database for offline backups.
+ */
+router.get('/backup/sqlite', (_req, res) => {
+  const buf = db.exportDatabaseBuffer();
+  const stamp = new Date().toISOString().slice(0, 10);
+  res.setHeader('Content-Type', 'application/octet-stream');
+  res.setHeader('Content-Disposition', `attachment; filename="amrita-tickets-backup-${stamp}.sqlite"`);
+  res.send(buf);
+});
+
 module.exports = router;
