@@ -207,15 +207,28 @@ router.post('/book', async (req, res) => {
 
         let assignedSeatId = null;
         let seatLabel = null;
-        if (event.allocation_mode === 'designated' && stu.designated_seat_id) {
+        if (event.requires_seating !== 0 && event.allocation_mode === 'designated' && stu.designated_seat_id) {
           const seat = tx.get(
-            `SELECT * FROM event_seats WHERE id = ? AND event_id = ? AND status = 'available'`,
+            `SELECT * FROM event_seats
+             WHERE id = ? AND event_id = ? AND status = 'available' AND zone NOT IN ('vip', 'faculty')`,
             [stu.designated_seat_id, eventId]
           );
           if (!seat) {
-            const err = new Error('Selected seat is no longer available.');
+            const err = new Error('Selected seat is unavailable or reserved for VIP/Faculty.');
             err.statusCode = 409;
             throw err;
+          }
+          if (event.seating_policy !== 'mixed') {
+            if (stu.gender === 'M' && seat.zone === 'female') {
+              const err = new Error('Selected seat is in the Female seating section.');
+              err.statusCode = 403;
+              throw err;
+            }
+            if (stu.gender === 'F' && seat.zone === 'male') {
+              const err = new Error('Selected seat is in the Male seating section.');
+              err.statusCode = 403;
+              throw err;
+            }
           }
           tx.run(`UPDATE event_seats SET status = 'booked' WHERE id = ?`, [seat.id]);
           assignedSeatId = seat.id;

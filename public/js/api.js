@@ -422,4 +422,51 @@ document.addEventListener('DOMContentLoaded', () => {
       window.App.openForgotPasswordModal(btn.dataset.forgotRole || 'club');
     });
   });
+
+  // Defense-in-depth Inspect Element guard on staff/admin/council/club portals:
+  // If an unauthenticated student tries to unhide a protected dashboard container via DevTools,
+  // immediately re-hide it. All actual data & mutations remain strictly server-enforced via HttpOnly JWTs.
+  const protectedIds = [
+    { id: 'admin-dashboard', roles: ['super_admin'] },
+    { id: 'council-dashboard', roles: ['council', 'super_admin'] },
+    { id: 'club-dashboard', roles: ['club', 'super_admin'] },
+    { id: 'scanner-app', roles: ['scanner', 'club', 'council', 'super_admin'] },
+    { id: 'affairs-app-view', roles: ['council', 'super_admin'] },
+  ];
+  const presentProtected = protectedIds.filter((p) => document.getElementById(p.id));
+  if (presentProtected.length) {
+    window.App.api('/api/auth/me')
+      .then((me) => {
+        const authedRole = me?.authenticated ? me.user?.role : null;
+        presentProtected.forEach(({ id, roles }) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          if (authedRole && roles.includes(authedRole)) return; // Legitimately authenticated
+
+          const enforceHide = () => {
+            if (!el.classList.contains('hidden')) {
+              el.classList.add('hidden');
+            }
+            if (el.style.display && el.style.display !== 'none') {
+              el.style.display = '';
+            }
+          };
+          enforceHide();
+          const obs = new MutationObserver(() => {
+            // Re-check auth only if user hasn't just logged in on the page
+            window.App.api('/api/auth/me')
+              .then((cur) => {
+                if (!cur?.authenticated || !roles.includes(cur.user?.role)) {
+                  enforceHide();
+                } else {
+                  obs.disconnect();
+                }
+              })
+              .catch(() => enforceHide());
+          });
+          obs.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
+        });
+      })
+      .catch(() => {});
+  }
 });

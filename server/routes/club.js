@@ -667,8 +667,13 @@ router.patch('/events/:id', (req, res) => {
 
   let nextStatus = event.status;
   if (status && ['draft', 'pending', 'published', 'cancelled'].includes(status)) {
-    if (status === 'published' && !club.approved) {
-      return res.status(403).json({ error: 'Club must be approved by Super Admin to publish events.' });
+    if (status === 'published' && event.status !== 'published') {
+      const settings = db.getSettings();
+      if (!club.approved || !club.can_publish_directly || settings.require_event_approval === 'true') {
+        return res.status(403).json({
+          error: 'Events require Super Admin / Student Council Head approval before publishing.',
+        });
+      }
     }
     nextStatus = status;
   }
