@@ -76,11 +76,21 @@
         <div class="form-group">
           <label>Year</label>
           <select name="year">
-            <option value="1st Year">1st Year</option>
-            <option value="2nd Year">2nd Year</option>
-            <option value="3rd Year">3rd Year</option>
-            <option value="4th Year">4th Year</option>
-            <option value="PG">PG / M.Tech</option>
+            ${(() => {
+              const allYears = [
+                { v: '1st Year', l: '1st Year' },
+                { v: '2nd Year', l: '2nd Year' },
+                { v: '3rd Year', l: '3rd Year' },
+                { v: '4th Year', l: '4th Year' },
+                { v: 'PG', l: 'PG / M.Tech' },
+              ];
+              const allowed = String(currentEvent?.allowed_years || '')
+                .split(',')
+                .map((y) => y.trim())
+                .filter(Boolean);
+              const opts = allowed.length ? allYears.filter((o) => allowed.includes(o.v)) : allYears;
+              return opts.map((o) => `<option value="${o.v}">${o.l}</option>`).join('');
+            })()}
           </select>
         </div>
         <div class="form-group">
@@ -140,8 +150,13 @@
 
       const isOpenEntry = currentEvent.requires_qr === 0;
       const isNoSeating = currentEvent.requires_seating === 0;
+      const isUnlimited = Boolean(currentEvent.unlimited_capacity);
+      const yearsList = String(currentEvent.allowed_years || '')
+        .split(',')
+        .map((y) => y.trim())
+        .filter(Boolean);
       const remaining = Math.max(0, currentEvent.capacity - currentEvent.booked_count);
-      const soldOut = !isOpenEntry && (remaining === 0 || currentEvent.status !== 'published');
+      const soldOut = !isOpenEntry && !isUnlimited && (remaining === 0 || currentEvent.status !== 'published');
 
       if (currentEvent.banner) {
         heroEl.style.backgroundImage = `linear-gradient(to right, rgba(11,15,25,0.92), rgba(11,15,25,0.68)), url('${currentEvent.banner}')`;
@@ -153,7 +168,8 @@
         <div class="flex-gap" style="margin-bottom:10px;">
           <span class="pill pill-primary">${escapeHtml(currentEvent.category)}</span>
           <span class="pill pill-muted">${escapeHtml(currentEvent.club_name)}</span>
-          <span class="pill ${soldOut ? 'pill-danger' : 'pill-success'}">${isOpenEntry ? 'Open Entry • No QR Pass Needed' : soldOut ? 'Closed / Sold Out' : `${remaining} ${isNoSeating ? 'passes' : 'seats'} remaining`}</span>
+          ${yearsList.length ? `<span class="pill pill-info">Eligible: ${escapeHtml(yearsList.join(', '))}</span>` : ''}
+          <span class="pill ${soldOut ? 'pill-danger' : 'pill-success'}">${isOpenEntry ? 'Open Entry • No QR Pass Needed' : isUnlimited ? 'Unlimited Passes (No Student Limit)' : soldOut ? 'Closed / Sold Out' : `${remaining} ${isNoSeating ? 'passes' : 'seats'} remaining`}</span>
         </div>
         <h1>${escapeHtml(currentEvent.title)}</h1>
         <p style="margin-top:8px;">
@@ -166,11 +182,18 @@
               ? '🎟️ <strong>QR Pass Entry</strong> &bull; General Entry / Open Ground (No Seating Plan)'
               : `💺 ${escapeHtml(policyLabel(currentEvent.seating_policy))} &bull; Mode: <strong>${currentEvent.allocation_mode === 'designated' ? 'Designated Seat' : 'Next-Available at Check-In'}</strong>`
           }
+          ${yearsList.length ? `<br />🎓 <strong>Restricted to:</strong> ${escapeHtml(yearsList.join(', '))}` : ''}
         </p>
       `;
 
       descEl.textContent = currentEvent.description || 'No description provided.';
-      if (capPill) capPill.textContent = isOpenEntry ? 'Open Entry • No QR' : `${currentEvent.booked_count} / ${currentEvent.capacity} Booked`;
+      if (capPill) {
+        capPill.textContent = isOpenEntry
+          ? 'Open Entry • No QR'
+          : isUnlimited
+          ? `${currentEvent.booked_count} Registered • Unlimited`
+          : `${currentEvent.booked_count} / ${currentEvent.capacity} Booked`;
+      }
       pricePill.textContent = isOpenEntry ? 'OPEN ENTRY' : currentEvent.is_paid ? `₹${currentEvent.ticket_price}` : 'FREE';
 
       if (isOpenEntry) {

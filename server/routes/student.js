@@ -123,6 +123,21 @@ router.post('/book', async (req, res) => {
     });
   }
 
+  // Enforce Eligible Years restriction (if configured on the event)
+  const allowedYearsList = String(event.allowed_years || '')
+    .split(',')
+    .map((y) => y.trim())
+    .filter(Boolean);
+  if (allowedYearsList.length > 0) {
+    for (const stu of validated) {
+      if (!allowedYearsList.includes(stu.year)) {
+        return res.status(403).json({
+          error: `This event is restricted to: ${allowedYearsList.join(', ')}. (${stu.year || 'Unspecified year'} is not eligible.)`,
+        });
+      }
+    }
+  }
+
   const groupCode = validated.length > 1 ? `GRP-${crypto.randomBytes(4).toString('hex').toUpperCase()}` : null;
 
   let createdTickets;
@@ -133,7 +148,7 @@ router.post('/book', async (req, res) => {
         [eventId]
       );
       const currentBooked = countRow ? countRow.cnt : 0;
-      if (currentBooked + validated.length > event.capacity) {
+      if (!event.unlimited_capacity && currentBooked + validated.length > event.capacity) {
         const remaining = Math.max(0, event.capacity - currentBooked);
         const err = new Error(
           remaining === 0

@@ -191,7 +191,11 @@
             <div class="form-row">
               <div class="form-group">
                 <label>Capacity</label>
-                <input name="capacity" type="number" min="1" placeholder="Auto from venue" />
+                <input name="capacity" id="club-capacity-input" type="number" min="1" placeholder="Auto from venue" />
+                <label id="club-unlimited-wrap" class="hidden" style="display:flex;align-items:center;gap:6px;margin-top:6px;font-weight:600;font-size:0.8rem;cursor:pointer;">
+                  <input type="checkbox" name="unlimited_capacity" id="club-unlimited-cap" value="1" style="width:auto;min-height:auto;" />
+                  <span>No Student Limit (Unlimited)</span>
+                </label>
               </div>
               <div class="form-group club-seating-only">
                 <label>Seat Allocation Mode</label>
@@ -241,6 +245,17 @@
             <div class="form-group">
               <label>Price (₹)</label>
               <input name="ticket_price" type="number" min="0" value="0" />
+            </div>
+          </div>
+
+          <div style="padding:12px 14px;border:1.5px solid var(--border);border-radius:12px;background:var(--bg-elevated);margin-bottom:16px;">
+            <strong style="display:block;font-size:0.86rem;margin-bottom:4px;">Eligible Years (Optional — leave unchecked for All Years)</strong>
+            <div class="flex-gap" style="margin-top:6px;">
+              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;font-size:0.84rem;"><input type="checkbox" name="allowed_years" value="1st Year" style="width:auto;min-height:auto;" /> 1st Year</label>
+              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;font-size:0.84rem;"><input type="checkbox" name="allowed_years" value="2nd Year" style="width:auto;min-height:auto;" /> 2nd Year</label>
+              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;font-size:0.84rem;"><input type="checkbox" name="allowed_years" value="3rd Year" style="width:auto;min-height:auto;" /> 3rd Year</label>
+              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;font-size:0.84rem;"><input type="checkbox" name="allowed_years" value="4th Year" style="width:auto;min-height:auto;" /> 4th Year</label>
+              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;font-size:0.84rem;"><input type="checkbox" name="allowed_years" value="PG" style="width:auto;min-height:auto;" /> PG / M.Tech</label>
             </div>
           </div>
 

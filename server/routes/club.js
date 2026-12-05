@@ -376,6 +376,8 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
     entry_mode,
     requires_qr = '1',
     requires_seating = '1',
+    unlimited_capacity = '0',
+    allowed_years = '',
     excluded_seat_ids = '[]',
     seat_overrides = '{}',
     organizer_member_ids = '[]',
@@ -454,6 +456,30 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
       ? 0
       : 1;
 
+  const unlimitedFlag =
+    !requiresSeatingFlag &&
+    (unlimited_capacity === true || unlimited_capacity === 'true' || unlimited_capacity === '1' || unlimited_capacity === 'on' || unlimited_capacity === 1)
+      ? 1
+      : 0;
+
+  // Parse eligible years restriction (empty = open to all years)
+  const VALID_YEARS = ['1st Year', '2nd Year', '3rd Year', '4th Year', 'PG'];
+  let parsedYears = [];
+  if (Array.isArray(allowed_years)) {
+    parsedYears = allowed_years;
+  } else if (typeof allowed_years === 'string' && allowed_years.trim()) {
+    try {
+      const maybeJson = JSON.parse(allowed_years);
+      parsedYears = Array.isArray(maybeJson) ? maybeJson : allowed_years.split(',');
+    } catch (_) {
+      parsedYears = allowed_years.split(',');
+    }
+  }
+  const cleanYears = Array.from(
+    new Set(parsedYears.map((y) => String(y).trim()).filter((y) => VALID_YEARS.includes(y)))
+  );
+  const allowedYearsStr = cleanYears.length > 0 && cleanYears.length < VALID_YEARS.length ? cleanYears.join(',') : '';
+
   // Determine active seats in venue (minus club-excluded seats) to cap event capacity when seating plan is enabled
   const activeVenueSeats = db.all(
     `SELECT id FROM seats WHERE venue_id = ? AND status = 'active'`,
@@ -463,7 +489,9 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
   if (requiresSeatingFlag && availableCount < 1) {
     return res.status(400).json({ error: 'At least 1 seat must remain active for this event.' });
   }
-  const finalCapacity = requiresSeatingFlag
+  const finalCapacity = unlimitedFlag
+    ? 0
+    : requiresSeatingFlag
     ? Math.min(Math.max(1, Number(capacity) || availableCount), availableCount)
     : Math.min(10000, Math.max(1, Number(capacity) || venue.capacity || 200));
 
@@ -496,8 +524,8 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
       `INSERT INTO events
         (club_id, venue_id, title, category, description, banner, event_date, start_time, end_time,
          status, capacity, allocation_mode, seating_policy, allow_group_booking, max_group_size,
-         is_paid, ticket_price, currency, requires_qr, requires_seating)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'INR', ?, ?)`,
+         is_paid, ticket_price, currency, requires_qr, requires_seating, unlimited_capacity, allowed_years)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'INR', ?, ?, ?, ?)`,
       [
         club.id,
         venue.id,
@@ -518,6 +546,8 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
         requiresQrFlag && paidFlag ? Math.max(0, Number(ticket_price) || 0) : 0,
         requiresQrFlag,
         requiresSeatingFlag,
+        unlimitedFlag,
+        allowedYearsStr,
       ]
     );
     const eventId = result.lastInsertRowid;

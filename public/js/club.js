@@ -894,15 +894,31 @@
   // Toggle QR and Seating Plan sections based on Entry & Seating Mode
   const clubEntryMode = document.getElementById('club-entry-mode');
   const clubQrWrap = document.getElementById('club-qr-settings-wrap');
+  const clubUnlimitedWrap = document.getElementById('club-unlimited-wrap');
+  const clubUnlimitedChk = document.getElementById('club-unlimited-cap');
+  const clubCapInput = document.getElementById('club-capacity-input');
   if (clubEntryMode && clubQrWrap) {
     const syncEntryMode = () => {
       const mode = clubEntryMode.value;
       clubQrWrap.classList.toggle('hidden', mode === 'open_entry');
+      if (clubUnlimitedWrap) {
+        clubUnlimitedWrap.classList.toggle('hidden', mode !== 'qr_unseated');
+        if (mode === 'qr_seated' && clubUnlimitedChk) {
+          clubUnlimitedChk.checked = false;
+          if (clubCapInput) clubCapInput.disabled = false;
+        }
+      }
       document.querySelectorAll('.club-seating-only').forEach((el) => {
         el.classList.toggle('hidden', mode !== 'qr_seated');
       });
     };
     clubEntryMode.addEventListener('change', syncEntryMode);
+    if (clubUnlimitedChk && clubCapInput) {
+      clubUnlimitedChk.addEventListener('change', () => {
+        clubCapInput.disabled = clubUnlimitedChk.checked;
+        if (clubUnlimitedChk.checked) clubCapInput.value = '';
+      });
+    }
     syncEntryMode();
   }
 

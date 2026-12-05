@@ -103,6 +103,14 @@ function applySchemaAndMigrations() {
     sqlDb.run('ALTER TABLE events ADD COLUMN requires_seating INTEGER NOT NULL DEFAULT 1');
     dirty = true;
   }
+  if (!eventCols.includes('unlimited_capacity')) {
+    sqlDb.run('ALTER TABLE events ADD COLUMN unlimited_capacity INTEGER NOT NULL DEFAULT 0');
+    dirty = true;
+  }
+  if (!eventCols.includes('allowed_years')) {
+    sqlDb.run("ALTER TABLE events ADD COLUMN allowed_years TEXT NOT NULL DEFAULT ''");
+    dirty = true;
+  }
 
   const userCols = all('PRAGMA table_info(users)').map((c) => c.name);
   if (!userCols.includes('department')) {

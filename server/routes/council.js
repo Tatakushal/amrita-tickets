@@ -328,6 +328,8 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
     entry_mode,
     requires_qr = '1',
     requires_seating = '1',
+    unlimited_capacity = '0',
+    allowed_years = '',
     banner_url = '',
   } = req.body || {};
 
@@ -382,8 +384,33 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
       ? 0
       : 1;
 
+  const unlimitedFlag =
+    !requiresSeatingFlag &&
+    (unlimited_capacity === true || unlimited_capacity === 'true' || unlimited_capacity === '1' || unlimited_capacity === 'on' || unlimited_capacity === 1)
+      ? 1
+      : 0;
+
+  const VALID_YEARS = ['1st Year', '2nd Year', '3rd Year', '4th Year', 'PG'];
+  let parsedYears = [];
+  if (Array.isArray(allowed_years)) {
+    parsedYears = allowed_years;
+  } else if (typeof allowed_years === 'string' && allowed_years.trim()) {
+    try {
+      const maybeJson = JSON.parse(allowed_years);
+      parsedYears = Array.isArray(maybeJson) ? maybeJson : allowed_years.split(',');
+    } catch (_) {
+      parsedYears = allowed_years.split(',');
+    }
+  }
+  const cleanYears = Array.from(
+    new Set(parsedYears.map((y) => String(y).trim()).filter((y) => VALID_YEARS.includes(y)))
+  );
+  const allowedYearsStr = cleanYears.length > 0 && cleanYears.length < VALID_YEARS.length ? cleanYears.join(',') : '';
+
   const activeSeatsCount = db.get(`SELECT COUNT(*) AS cnt FROM seats WHERE venue_id = ? AND status = 'active'`, [venue.id])?.cnt || venue.capacity;
-  const finalCapacity = requiresSeatingFlag
+  const finalCapacity = unlimitedFlag
+    ? 0
+    : requiresSeatingFlag
     ? Math.min(Math.max(1, Number(capacity) || activeSeatsCount), activeSeatsCount)
     : Math.min(10000, Math.max(1, Number(capacity) || venue.capacity || 500));
   const canPublishDirect = req.auth.role === 'super_admin' || Boolean(req.auth.is_head);
@@ -396,8 +423,8 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
     const result = tx.run(
       `INSERT INTO events
         (club_id, venue_id, title, category, description, banner, event_date, start_time, end_time,
-         capacity, allocation_mode, seating_policy, allow_group_booking, max_group_size, is_paid, ticket_price, status, reviewed_by, requires_qr, requires_seating)
-       VALUES (?, ?, ?, 'Fest', ?, ?, ?, ?, ?, ?, 'next_available', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         capacity, allocation_mode, seating_policy, allow_group_booking, max_group_size, is_paid, ticket_price, status, reviewed_by, requires_qr, requires_seating, unlimited_capacity, allowed_years)
+       VALUES (?, ?, ?, 'Fest', ?, ?, ?, ?, ?, ?, 'next_available', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         councilClub.id,
         venue.id,
@@ -417,6 +444,8 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
         canPublishDirect ? `${req.auth.name} (Council Head)` : '',
         requiresQrFlag,
         requiresSeatingFlag,
+        unlimitedFlag,
+        allowedYearsStr,
       ]
     );
     eventId = result.lastInsertRowid;
