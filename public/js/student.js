@@ -67,18 +67,31 @@
         checkAndShowLatestEventNotice(events);
       }
 
-      const festEvents = events.filter((ev) => String(ev.category || '').toLowerCase() === 'fest');
-      const regularEvents = events.filter((ev) => String(ev.category || '').toLowerCase() !== 'fest');
+      const isFlagship = (ev) => ['fest', 'celebration'].includes(String(ev.category || '').toLowerCase());
+      const festEvents = events.filter(isFlagship);
+      const regularEvents = events.filter((ev) => !isFlagship(ev));
 
-      // Render separate flagship Fest Showcase section when Fest events exist
+      // Render separate flagship Fest & Festival Celebration Showcase section
       if (festSection && festGrid) {
         if (festEvents.length) {
           festSection.style.display = 'block';
+          const hasFests = festEvents.some((e) => String(e.category || '').toLowerCase() === 'fest');
+          const hasCels = festEvents.some((e) => String(e.category || '').toLowerCase() === 'celebration');
+          const titleEl = document.getElementById('fest-section-title');
+          if (titleEl) {
+            titleEl.textContent =
+              hasFests && hasCels
+                ? 'Campus Fests & Festival Celebrations'
+                : hasCels
+                ? 'Campus Festival Celebrations'
+                : 'Campus Fests';
+          }
           if (festCountEl) {
-            festCountEl.textContent = `${festEvents.length} Official Fest${festEvents.length === 1 ? '' : 's'}`;
+            festCountEl.textContent = `${festEvents.length} Official ${hasCels && !hasFests ? 'Celebration' : hasFests && !hasCels ? 'Fest' : 'Flagship'}${festEvents.length === 1 ? '' : 's'}`;
           }
           festGrid.innerHTML = festEvents
             .map((ev) => {
+              const isCelebration = String(ev.category || '').toLowerCase() === 'celebration';
               const isOpenEntry = ev.requires_qr === 0;
               const isNoSeating = ev.requires_seating === 0;
               const isUnlimited = Boolean(ev.unlimited_capacity);
@@ -92,7 +105,13 @@
               const remaining = Math.max(0, ev.capacity - ev.booked_count);
               const soldOut = !isOpenEntry && !isUnlimited && remaining === 0;
               const pct = !isUnlimited && ev.capacity > 0 ? Math.min(100, Math.round((ev.booked_count / ev.capacity) * 100)) : 0;
-              const priceBadge = isOpenEntry ? 'OPEN ENTRY' : ev.is_paid ? `₹${ev.ticket_price}` : 'FREE PASS';
+              const priceBadge = isCelebration
+                ? 'FESTIVAL CELEBRATION'
+                : isOpenEntry
+                ? 'OPEN ENTRY'
+                : ev.is_paid
+                ? `₹${ev.ticket_price}`
+                : 'FREE PASS';
               const bannerHtml = ev.banner
                 ? `<img src="${escapeHtml(ev.banner)}" alt="${escapeHtml(ev.title)}" />`
                 : '';
@@ -102,12 +121,12 @@
                 : '';
 
               return `
-                <article class="fest-card ${ev.is_compulsory ? 'is-compulsory' : ''}">
+                <article class="fest-card ${ev.is_compulsory ? 'is-compulsory' : ''} ${isCelebration ? 'is-celebration' : ''}">
                   ${compulsoryCornerHtml}
-                  <div class="fest-poster">
+                  <div class="fest-poster ${isCelebration ? 'is-celebration' : ''}">
                     ${bannerHtml}
                     <div class="poster-top">
-                      <span class="fest-ribbon">&#9733; Official Fest</span>
+                      <span class="fest-ribbon ${isCelebration ? 'is-celebration' : ''}">${isCelebration ? '&#10022; Festival Celebration' : '&#9733; Official Fest'}</span>
                       <span class="date-chip">${escapeHtml(formatDate(ev.event_date))}</span>
                     </div>
                     <div class="poster-badges">
@@ -136,13 +155,13 @@
                         <span class="fest-meta-val">${escapeHtml(formatDate(ev.event_date))} &middot; ${escapeHtml(ev.start_time)} – ${escapeHtml(ev.end_time)}</span>
                       </div>
                       <div class="fest-meta-box">
-                        <span class="fest-meta-label">Venue</span>
+                        <span class="fest-meta-label">${isCelebration ? 'Place' : 'Venue'}</span>
                         <span class="fest-meta-val">${escapeHtml(ev.venue_name)}</span>
                       </div>
                     </div>
                     ${
                       isOpenEntry
-                        ? `<div class="muted" style="font-size:0.84rem;">Open campus celebration / selection — no QR pass required, simply walk in at the venue.</div>`
+                        ? `<div class="muted" style="font-size:0.84rem;">${isCelebration ? 'Campus-wide festival celebration — no QR pass required, join directly at the venue.' : 'Open campus celebration / selection — no QR pass required, simply walk in at the venue.'}</div>`
                         : isUnlimited
                         ? `<div class="muted" style="font-size:0.84rem;"><strong>${ev.booked_count}</strong> students registered &middot; <strong>No student limit</strong> (Unlimited passes)</div>`
                         : `<div class="fest-progress-wrap">
@@ -158,7 +177,7 @@
                     <div class="fest-footer">
                       <span class="fest-price-stamp">${priceBadge}</span>
                       <a href="/event.html?id=${ev.id}" class="btn btn-primary fest-cta">
-                        ${isOpenEntry || soldOut ? 'View Fest Details &rarr;' : 'Book Fest Pass &rarr;'}
+                        ${isCelebration ? 'View Celebration Details &rarr;' : isOpenEntry || soldOut ? 'View Fest Details &rarr;' : 'Book Fest Pass &rarr;'}
                       </a>
                     </div>
                   </div>

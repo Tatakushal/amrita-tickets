@@ -581,6 +581,44 @@ a { color: inherit; text-decoration: none; }
   box-shadow: 11px 11px 0px var(--primary);
 }
 
+/* Festive Saffron-Marigold Theme for Festival Celebration Flagship Banners */
+.fest-card.is-celebration {
+  background: linear-gradient(135deg, #fffcf2 0%, #fef3d6 55%, #fde8cc 100%);
+  box-shadow: 8px 8px 0px #d97706;
+}
+
+.fest-card.is-celebration:hover {
+  box-shadow: 11px 11px 0px #b45309;
+}
+
+.fest-poster.is-celebration {
+  background:
+    radial-gradient(circle at 20% 22%, rgba(255, 236, 179, 0.35), transparent 48%),
+    radial-gradient(circle at 82% 78%, rgba(198, 40, 40, 0.32), transparent 50%),
+    linear-gradient(135deg, #b45309 0%, #d97706 46%, #e09f3e 78%, #9d2347 100%);
+}
+
+.fest-poster.is-celebration::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 250, 235, 0.1) 0px,
+    rgba(255, 250, 235, 0.1) 8px,
+    transparent 8px,
+    transparent 22px
+  );
+  pointer-events: none;
+}
+
+.fest-ribbon.is-celebration {
+  background: #fff3cd;
+  color: #7c2d12;
+  border-color: var(--border-ink);
+}
+
 .fest-poster {
   position: relative;
   min-height: 290px;
