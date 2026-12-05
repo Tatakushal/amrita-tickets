@@ -253,7 +253,10 @@ router.post('/scan', async (req, res) => {
         throw err;
       }
 
-      const seat = allocateSeatAtCheckIn(tx, event, freshTicket);
+      const seat =
+        event.requires_seating === 0
+          ? { id: null, label: 'General Entry', row_label: '', seat_number: '', zone: 'general' }
+          : allocateSeatAtCheckIn(tx, event, freshTicket);
       const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 19);
 
       tx.run(

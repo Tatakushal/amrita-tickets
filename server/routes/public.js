@@ -155,6 +155,8 @@ router.get('/tickets/:token', async (req, res) => {
        e.banner AS event_banner,
        e.seating_policy,
        e.allocation_mode,
+       e.requires_qr,
+       e.requires_seating,
        e.recheck_mode,
        e.recheck_window_label,
        e.status AS event_status,
@@ -182,13 +184,16 @@ router.get('/tickets/:token', async (req, res) => {
     return res.status(404).json({ error: 'Ticket not found.' });
   }
 
-  const seats = db.all(
-    `SELECT id, row_label, seat_number, label, zone, status
-     FROM event_seats
-     WHERE event_id = ?
-     ORDER BY LENGTH(row_label) ASC, row_label ASC, seat_number ASC`,
-    [ticket.event_id]
-  );
+  const seats =
+    ticket.requires_seating === 0
+      ? []
+      : db.all(
+          `SELECT id, row_label, seat_number, label, zone, status
+           FROM event_seats
+           WHERE event_id = ?
+           ORDER BY LENGTH(row_label) ASC, row_label ASC, seat_number ASC`,
+          [ticket.event_id]
+        );
 
   const qrDataUrl = await generateQrDataUrl(ticket.qr_token);
   res.json({ ticket, qrDataUrl, seats });

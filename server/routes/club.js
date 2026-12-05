@@ -373,7 +373,9 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
     ticket_price = '0',
     banner_url = '',
     status: requestedStatus,
+    entry_mode,
     requires_qr = '1',
+    requires_seating = '1',
     excluded_seat_ids = '[]',
     seat_overrides = '{}',
     organizer_member_ids = '[]',
@@ -435,16 +437,35 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
     overridesMap[id] = { ...(overridesMap[id] || {}), status: 'disabled' };
   }
 
-  // Determine active seats in venue (minus club-excluded seats) to cap event capacity
+  const requiresQrFlag =
+    entry_mode === 'open_entry'
+      ? 0
+      : entry_mode === 'qr_seated' || entry_mode === 'qr_unseated'
+      ? 1
+      : requires_qr === false || requires_qr === 'false' || requires_qr === '0' || requires_qr === 0
+      ? 0
+      : 1;
+  const requiresSeatingFlag =
+    !requiresQrFlag || entry_mode === 'qr_unseated'
+      ? 0
+      : entry_mode === 'qr_seated'
+      ? 1
+      : requires_seating === false || requires_seating === 'false' || requires_seating === '0' || requires_seating === 0
+      ? 0
+      : 1;
+
+  // Determine active seats in venue (minus club-excluded seats) to cap event capacity when seating plan is enabled
   const activeVenueSeats = db.all(
     `SELECT id FROM seats WHERE venue_id = ? AND status = 'active'`,
     [venue.id]
   );
   const availableCount = activeVenueSeats.filter((s) => overridesMap[s.id]?.status !== 'disabled').length;
-  if (availableCount < 1) {
+  if (requiresSeatingFlag && availableCount < 1) {
     return res.status(400).json({ error: 'At least 1 seat must remain active for this event.' });
   }
-  const finalCapacity = Math.min(Math.max(1, Number(capacity) || availableCount), availableCount);
+  const finalCapacity = requiresSeatingFlag
+    ? Math.min(Math.max(1, Number(capacity) || availableCount), availableCount)
+    : Math.min(10000, Math.max(1, Number(capacity) || venue.capacity || 200));
 
   // Determine event status based on club approval & direct-publish permission
   const settings = db.getSettings();
@@ -469,16 +490,14 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
   const banner = req.file ? `/uploads/${req.file.filename}` : String(banner_url || '').trim();
   const groupAllowed = allow_group_booking === true || allow_group_booking === 'true' || allow_group_booking === '1' ? 1 : 0;
   const paidFlag = is_paid === true || is_paid === 'true' || is_paid === '1' ? 1 : 0;
-  const requiresQrFlag =
-    requires_qr === false || requires_qr === 'false' || requires_qr === '0' || requires_qr === 0 ? 0 : 1;
 
   const createdId = db.transaction((tx) => {
     const result = tx.run(
       `INSERT INTO events
         (club_id, venue_id, title, category, description, banner, event_date, start_time, end_time,
          status, capacity, allocation_mode, seating_policy, allow_group_booking, max_group_size,
-         is_paid, ticket_price, currency, requires_qr)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'INR', ?)`,
+         is_paid, ticket_price, currency, requires_qr, requires_seating)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'INR', ?, ?)`,
       [
         club.id,
         venue.id,
@@ -498,21 +517,24 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
         requiresQrFlag ? paidFlag : 0,
         requiresQrFlag && paidFlag ? Math.max(0, Number(ticket_price) || 0) : 0,
         requiresQrFlag,
+        requiresSeatingFlag,
       ]
     );
     const eventId = result.lastInsertRowid;
-    cloneVenueSeatsToEvent(tx, eventId, venue.id, finalSeatingPolicy);
-    for (const [rawId, ov] of Object.entries(overridesMap)) {
-      const seatId = Number(rawId);
-      if (!seatId || !ov) continue;
-      if (ov.status === 'disabled') {
-        tx.run(`UPDATE event_seats SET status = 'disabled' WHERE event_id = ? AND seat_id = ?`, [eventId, seatId]);
-      } else if (ov.zone && ['general', 'male', 'female', 'vip', 'faculty'].includes(ov.zone)) {
-        tx.run(`UPDATE event_seats SET zone = ?, status = 'available' WHERE event_id = ? AND seat_id = ?`, [
-          ov.zone,
-          eventId,
-          seatId,
-        ]);
+    if (requiresSeatingFlag) {
+      cloneVenueSeatsToEvent(tx, eventId, venue.id, finalSeatingPolicy);
+      for (const [rawId, ov] of Object.entries(overridesMap)) {
+        const seatId = Number(rawId);
+        if (!seatId || !ov) continue;
+        if (ov.status === 'disabled') {
+          tx.run(`UPDATE event_seats SET status = 'disabled' WHERE event_id = ? AND seat_id = ?`, [eventId, seatId]);
+        } else if (ov.zone && ['general', 'male', 'female', 'vip', 'faculty'].includes(ov.zone)) {
+          tx.run(`UPDATE event_seats SET zone = ?, status = 'available' WHERE event_id = ? AND seat_id = ?`, [
+            ov.zone,
+            eventId,
+            seatId,
+          ]);
+        }
       }
     }
 

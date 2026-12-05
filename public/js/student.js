@@ -75,6 +75,7 @@
           festGrid.innerHTML = festEvents
             .map((ev) => {
               const isOpenEntry = ev.requires_qr === 0;
+              const isNoSeating = ev.requires_seating === 0;
               const remaining = Math.max(0, ev.capacity - ev.booked_count);
               const soldOut = !isOpenEntry && remaining === 0;
               const pct = ev.capacity > 0 ? Math.min(100, Math.round((ev.booked_count / ev.capacity) * 100)) : 0;
@@ -96,7 +97,7 @@
                         isOpenEntry
                           ? `<span class="pill pill-success">No QR Needed &middot; Walk-In</span>`
                           : `<span class="pill ${soldOut ? 'pill-danger' : 'pill-success'}">${soldOut ? 'Sold Out' : `${remaining} passes left`}</span>
-                             <span class="pill pill-primary">${escapeHtml(policyLabel(ev.seating_policy))}</span>`
+                             <span class="pill pill-primary">${isNoSeating ? 'No Seating Plan' : escapeHtml(policyLabel(ev.seating_policy))}</span>`
                       }
                     </div>
                   </div>
@@ -172,6 +173,7 @@
       grid.innerHTML = regularEvents
         .map((ev) => {
           const isOpenEntry = ev.requires_qr === 0;
+          const isNoSeating = ev.requires_seating === 0;
           const remaining = Math.max(0, ev.capacity - ev.booked_count);
           const soldOut = !isOpenEntry && remaining === 0;
           const priceBadge = isOpenEntry ? 'OPEN ENTRY' : ev.is_paid ? `₹${ev.ticket_price}` : 'FREE';
@@ -198,7 +200,7 @@
                 <h3 class="event-title">${escapeHtml(ev.title)}</h3>
                 <div class="event-meta">
                   <span>${escapeHtml(ev.start_time)} – ${escapeHtml(ev.end_time)} &middot; ${escapeHtml(ev.venue_name)}</span>
-                  <span>${isOpenEntry ? 'Open walk-in &middot; No QR pass required' : `${escapeHtml(policyLabel(ev.seating_policy))}${ev.allow_group_booking ? ` &middot; Groups up to ${ev.max_group_size}` : ''}`}</span>
+                  <span>${isOpenEntry ? 'Open walk-in &middot; No QR pass required' : isNoSeating ? `QR Pass &middot; No Seating Plan${ev.allow_group_booking ? ` &middot; Groups up to ${ev.max_group_size}` : ''}` : `${escapeHtml(policyLabel(ev.seating_policy))}${ev.allow_group_booking ? ` &middot; Groups up to ${ev.max_group_size}` : ''}`}</span>
                 </div>
                 <div class="event-footer">
                   <span class="muted" style="font-size:0.8rem;">${isOpenEntry ? 'Walk-in entry' : `${ev.booked_count} / ${ev.capacity} booked`}</span>

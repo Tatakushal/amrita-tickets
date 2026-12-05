@@ -891,15 +891,19 @@
     }
   });
 
-  // Hide seat/QR-only settings when creating an Open Entry (No QR) event
-  const clubReqQr = document.getElementById('club-requires-qr');
+  // Toggle QR and Seating Plan sections based on Entry & Seating Mode
+  const clubEntryMode = document.getElementById('club-entry-mode');
   const clubQrWrap = document.getElementById('club-qr-settings-wrap');
-  if (clubReqQr && clubQrWrap) {
-    const syncQrWrap = () => {
-      clubQrWrap.classList.toggle('hidden', clubReqQr.value === '0');
+  if (clubEntryMode && clubQrWrap) {
+    const syncEntryMode = () => {
+      const mode = clubEntryMode.value;
+      clubQrWrap.classList.toggle('hidden', mode === 'open_entry');
+      document.querySelectorAll('.club-seating-only').forEach((el) => {
+        el.classList.toggle('hidden', mode !== 'qr_seated');
+      });
     };
-    clubReqQr.addEventListener('change', syncQrWrap);
-    syncQrWrap();
+    clubEntryMode.addEventListener('change', syncEntryMode);
+    syncEntryMode();
   }
 
   (async () => {

@@ -309,7 +309,9 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
     max_group_size = '4',
     is_paid = '0',
     ticket_price = '0',
+    entry_mode,
     requires_qr = '1',
+    requires_seating = '1',
     banner_url = '',
   } = req.body || {};
 
@@ -347,13 +349,30 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
     councilClub = db.get('SELECT * FROM clubs WHERE id = ?', [ins.lastInsertRowid]);
   }
 
+  const requiresQrFlag =
+    entry_mode === 'open_entry'
+      ? 0
+      : entry_mode === 'qr_seated' || entry_mode === 'qr_unseated'
+      ? 1
+      : requires_qr === false || requires_qr === 'false' || requires_qr === '0' || requires_qr === 0
+      ? 0
+      : 1;
+  const requiresSeatingFlag =
+    !requiresQrFlag || entry_mode === 'qr_unseated'
+      ? 0
+      : entry_mode === 'qr_seated'
+      ? 1
+      : requires_seating === false || requires_seating === 'false' || requires_seating === '0' || requires_seating === 0
+      ? 0
+      : 1;
+
   const activeSeatsCount = db.get(`SELECT COUNT(*) AS cnt FROM seats WHERE venue_id = ? AND status = 'active'`, [venue.id])?.cnt || venue.capacity;
-  const finalCapacity = Math.min(Math.max(1, Number(capacity) || activeSeatsCount), activeSeatsCount);
+  const finalCapacity = requiresSeatingFlag
+    ? Math.min(Math.max(1, Number(capacity) || activeSeatsCount), activeSeatsCount)
+    : Math.min(10000, Math.max(1, Number(capacity) || venue.capacity || 500));
   const canPublishDirect = req.auth.role === 'super_admin' || Boolean(req.auth.is_head);
   const finalStatus = canPublishDirect ? 'published' : 'pending';
   const finalPolicy = ['mixed', 'gender_split_lr', 'venue_zones'].includes(seating_policy) ? seating_policy : 'mixed';
-  const requiresQrFlag =
-    requires_qr === false || requires_qr === 'false' || requires_qr === '0' || requires_qr === 0 ? 0 : 1;
   const finalBanner = req.file ? await persistUploadedFile(req.file) : String(banner_url || '').trim();
 
   let eventId;
@@ -361,8 +380,8 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
     const result = tx.run(
       `INSERT INTO events
         (club_id, venue_id, title, category, description, banner, event_date, start_time, end_time,
-         capacity, allocation_mode, seating_policy, allow_group_booking, max_group_size, is_paid, ticket_price, status, reviewed_by, requires_qr)
-       VALUES (?, ?, ?, 'Fest', ?, ?, ?, ?, ?, ?, 'next_available', ?, ?, ?, ?, ?, ?, ?, ?)`,
+         capacity, allocation_mode, seating_policy, allow_group_booking, max_group_size, is_paid, ticket_price, status, reviewed_by, requires_qr, requires_seating)
+       VALUES (?, ?, ?, 'Fest', ?, ?, ?, ?, ?, ?, 'next_available', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         councilClub.id,
         venue.id,
@@ -381,10 +400,13 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
         finalStatus,
         canPublishDirect ? `${req.auth.name} (Council Head)` : '',
         requiresQrFlag,
+        requiresSeatingFlag,
       ]
     );
     eventId = result.lastInsertRowid;
-    cloneVenueSeatsToEvent(tx, eventId, venue.id, finalPolicy);
+    if (requiresSeatingFlag) {
+      cloneVenueSeatsToEvent(tx, eventId, venue.id, finalPolicy);
+    }
   });
 
   const io = req.app.get('io');

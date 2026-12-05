@@ -166,10 +166,11 @@
 
           <div class="form-row">
             <div class="form-group">
-              <label>Entry Mode *</label>
-              <select name="requires_qr" id="club-requires-qr">
-                <option value="1">QR Pass &amp; Seat Allocation (Auditorium / Ticketed)</option>
-                <option value="0">Open Entry — No QR Needed (Interviews, Selections, Festival Celebrations)</option>
+              <label>Entry &amp; Seating Mode *</label>
+              <select name="entry_mode" id="club-entry-mode">
+                <option value="qr_seated">QR Pass + Auditorium Seating Plan</option>
+                <option value="qr_unseated">QR Pass Only — No Seating Plan (General / Open Ground)</option>
+                <option value="open_entry">Open Entry — No QR &amp; No Seating (Interviews, Selections, Celebrations)</option>
               </select>
             </div>
             <div class="form-group">
@@ -189,17 +190,17 @@
           <div id="club-qr-settings-wrap">
             <div class="form-row">
               <div class="form-group">
-                <label>Capacity (Max = Venue Seats)</label>
+                <label>Capacity</label>
                 <input name="capacity" type="number" min="1" placeholder="Auto from venue" />
               </div>
-              <div class="form-group">
+              <div class="form-group club-seating-only">
                 <label>Seat Allocation Mode</label>
                 <select name="allocation_mode">
                   <option value="next_available">Next-Available at Check-In (Default)</option>
                   <option value="designated">Designated Seat Selection</option>
                 </select>
               </div>
-              <div class="form-group">
+              <div class="form-group club-seating-only">
                 <label>Seating Policy</label>
                 <select name="seating_policy">
                   <option value="mixed">Open / Mixed Seating</option>
@@ -256,7 +257,7 @@
           </div>
 
           <!-- Optional Per-Event Seat Customizer (Exclude, Faculty, VIP, Male, Female, General) -->
-          <div style="padding:14px;border:1.5px solid var(--border);border-radius:12px;background:var(--bg-elevated);margin-bottom:16px;">
+          <div id="club-seat-customizer-wrap" class="club-seating-only" style="padding:14px;border:1.5px solid var(--border);border-radius:12px;background:var(--bg-elevated);margin-bottom:16px;">
             <div class="flex-between" style="margin-bottom:10px;">
               <div>
                 <strong>Customize Seats for This Event (Optional)</strong>

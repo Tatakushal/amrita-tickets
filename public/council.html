@@ -84,10 +84,11 @@
               <div class="form-group"><label>Fest Title *</label><input name="title" required placeholder="e.g. Sargamrita / Anokha Fest 2026" /></div>
               <div class="form-group"><label>Venue *</label><select name="venue_id" id="council-fest-venue" required></select></div>
               <div class="form-group">
-                <label>Entry Mode *</label>
-                <select name="requires_qr" id="council-fest-requires-qr">
-                  <option value="1">QR Pass &amp; Seat Allocation</option>
-                  <option value="0">Open Entry — No QR Needed (Celebrations / Selections)</option>
+                <label>Entry &amp; Seating Mode *</label>
+                <select name="entry_mode" id="council-fest-entry-mode">
+                  <option value="qr_seated">QR Pass + Auditorium Seating Plan</option>
+                  <option value="qr_unseated">QR Pass Only — No Seating Plan (Open Ground / Concert)</option>
+                  <option value="open_entry">Open Entry — No QR &amp; No Seating (Celebrations / Selections)</option>
                 </select>
               </div>
               <div class="form-group"><label>Capacity</label><input name="capacity" type="number" min="1" placeholder="Auto from venue" /></div>

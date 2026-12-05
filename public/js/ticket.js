@@ -17,9 +17,22 @@
 
     const isCheckedIn = ticket.status === 'checked_in';
     const isCancelled = ticket.status === 'cancelled';
+    const isNoSeating = ticket.requires_seating === 0;
 
     let seatBanner = '';
-    if (isCheckedIn && ticket.seat_label) {
+    if (isCheckedIn && isNoSeating) {
+      seatBanner = `
+        <div class="seat-reveal-box" style="margin-bottom:18px;">
+          <div style="font-size:0.78rem;text-transform:uppercase;letter-spacing:1.4px;color:#24664b;font-weight:700;">
+            Checked In &bull; Verified Entry
+          </div>
+          <div class="seat-reveal-big">General Entry</div>
+          <div style="font-size:0.9rem;color:#1a4d38;font-weight:600;">
+            No assigned seating plan for this event — enjoy!
+          </div>
+        </div>
+      `;
+    } else if (isCheckedIn && ticket.seat_label) {
       seatBanner = `
         <div class="seat-reveal-box" style="margin-bottom:18px;">
           <div style="font-size:0.78rem;text-transform:uppercase;letter-spacing:1.4px;color:#24664b;font-weight:700;">
@@ -43,7 +56,11 @@
         <div style="background:var(--bg-elevated);border:1.5px dashed var(--border);border-radius:12px;padding:16px;text-align:center;margin-bottom:18px;">
           <div style="font-weight:700;color:#8c5a14;">Awaiting Check-In at Venue Door</div>
           <div class="muted" style="font-size:0.84rem;margin-top:4px;">
-            Show this QR code to the door scanner. Your exact seat will appear here automatically in real time.
+            ${
+              isNoSeating
+                ? 'Show this QR pass at the entrance to mark your attendance. No assigned seating plan for this event.'
+                : 'Show this QR code to the door scanner. Your exact seat will appear here automatically in real time.'
+            }
           </div>
         </div>
       `;
@@ -100,6 +117,13 @@
         }
       });
     }
+
+    const mapCard = mapEl?.closest('.card');
+    if (isNoSeating) {
+      if (mapCard) mapCard.classList.add('hidden');
+      return;
+    }
+    if (mapCard) mapCard.classList.remove('hidden');
 
     mapSub.textContent = isCheckedIn
       ? `Your assigned seat (${ticket.seat_label}) is highlighted below.`

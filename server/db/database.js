@@ -99,6 +99,10 @@ function applySchemaAndMigrations() {
     sqlDb.run('ALTER TABLE events ADD COLUMN requires_qr INTEGER NOT NULL DEFAULT 1');
     dirty = true;
   }
+  if (!eventCols.includes('requires_seating')) {
+    sqlDb.run('ALTER TABLE events ADD COLUMN requires_seating INTEGER NOT NULL DEFAULT 1');
+    dirty = true;
+  }
 
   const userCols = all('PRAGMA table_info(users)').map((c) => c.name);
   if (!userCols.includes('department')) {
