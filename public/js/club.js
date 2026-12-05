@@ -425,6 +425,7 @@
                 <td>
                   <div class="flex-gap">
                     <button class="btn btn-primary btn-sm" data-open-dash="${ev.id}">Dashboard</button>
+                    <button class="btn btn-secondary btn-sm" data-open-review="${ev.id}">Calendar Photos</button>
                     <a href="/scanner.html?event_id=${ev.id}" class="btn btn-secondary btn-sm">Scan</a>
                   </div>
                 </td>
@@ -437,6 +438,12 @@
 
     container.querySelectorAll('[data-open-dash]').forEach((btn) => {
       btn.addEventListener('click', () => loadEventDashboard(Number(btn.dataset.openDash)));
+    });
+    container.querySelectorAll('[data-open-review]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeEventId = Number(btn.dataset.openReview);
+        document.getElementById('club-review-modal')?.classList.add('open');
+      });
     });
   }
 

@@ -2,9 +2,10 @@
  * Public Read-Only Campus Hub (Calendar with Reviews & Photos, Placements, Hackathons, Achievements)
  */
 (() => {
-  const { api, escapeHtml, formatDate } = window.App;
+  const { api, escapeHtml, formatDate, showToast } = window.App;
 
   const state = {
+    authUser: null,
     calYear: new Date().getFullYear(),
     calMonth: new Date().getMonth(),
     listView: false,
@@ -160,6 +161,35 @@
           .join('')}</div>`
       : `<p class="muted" style="font-size:0.84rem;">No event photos posted yet.</p>`;
 
+    const canUploadCalendarPhotos =
+      state.authUser && ['club', 'council', 'super_admin'].includes(state.authUser.role);
+
+    const uploadFormHtml = canUploadCalendarPhotos
+      ? `
+      <form id="pub-cal-review-form" enctype="multipart/form-data" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+        <h4 style="margin:0 0 8px;">Add / Update Calendar Review &amp; Photos</h4>
+        <div class="form-group">
+          <label>Short Event Review</label>
+          <textarea name="summary" rows="2" placeholder="Share a quick recap of this event...">${escapeHtml(ev.review_summary || '')}</textarea>
+        </div>
+        <div class="form-group">
+          <label>Highlights (Optional)</label>
+          <input name="highlights" value="${escapeHtml(ev.review_highlights || '')}" placeholder="e.g. 120+ attendees, Guest talk" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Upload Event Photos (up to 5)</label>
+            <input name="photo_files" type="file" accept="image/*" multiple />
+          </div>
+          <div class="form-group">
+            <label>Or Photo URLs</label>
+            <input name="photo_urls" placeholder="https://..." />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Upload to Academic Calendar</button>
+      </form>`
+      : '';
+
     document.getElementById('pub-modal-body').innerHTML = `
       <div class="flex-gap" style="margin-bottom:10px;">
         <span class="pill pill-primary">${escapeHtml(ev.category)}</span>
@@ -170,8 +200,28 @@
       ${ev.review_summary ? `<p><strong>Event Review:</strong> ${escapeHtml(ev.review_summary)}</p>` : `<p>${escapeHtml(ev.description || '')}</p>`}
       ${ev.review_highlights ? `<p><strong>Highlights:</strong> ${escapeHtml(ev.review_highlights)}</p>` : ''}
       ${pics}
-      <div style="margin-top:14px;"><a href="/event.html?id=${ev.id}" class="btn btn-primary btn-sm">Open Event Page &rarr;</a></div>
+      <div style="margin-top:14px;"><a href="/event.html?id=${ev.id}" class="btn btn-secondary btn-sm">Open Event Page &rarr;</a></div>
+      ${uploadFormHtml}
     `;
+
+    const reviewForm = document.getElementById('pub-cal-review-form');
+    if (reviewForm) {
+      reviewForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const res = await api(`/api/affairs/events/${ev.id}/review`, {
+            method: 'POST',
+            body: new FormData(e.target),
+          });
+          showToast(res.message || 'Photos & review uploaded to calendar!', 'success');
+          await loadShowcase();
+          openEventModal(ev.id);
+        } catch (err) {
+          showToast(err.message || 'Upload failed.', 'error');
+        }
+      });
+    }
+
     document.getElementById('pub-detail-modal').classList.add('open');
   }
 
@@ -333,5 +383,11 @@
     }
   });
 
-  loadShowcase();
+  (async () => {
+    try {
+      const me = await api('/api/auth/me');
+      if (me?.authenticated) state.authUser = me.user;
+    } catch (_) {}
+    await loadShowcase();
+  })();
 })();
