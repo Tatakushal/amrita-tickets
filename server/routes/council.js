@@ -242,8 +242,24 @@ router.patch('/events/:id', (req, res) => {
 
   const io = req.app.get('io');
   if (io) {
+    const clubName = db.get('SELECT name FROM clubs WHERE id = ?', [event.club_id])?.name || 'Campus Club';
     io.to(`event:${eventId}`).emit('event:updated', { eventId, type: 'council_update' });
-    io.emit('events:changed', { eventId, status: nextStatus });
+    io.emit('events:changed', {
+      eventId,
+      status: nextStatus,
+      type: nextStatus === 'published' ? 'published' : 'updated',
+      event:
+        nextStatus === 'published'
+          ? {
+              id: event.id,
+              title: event.title,
+              category: event.category,
+              event_date: event.event_date,
+              club_name: clubName,
+              requires_qr: event.requires_qr,
+            }
+          : null,
+    });
   }
   res.json({ ok: true, status: nextStatus, recheck_mode: Boolean(nextRecheck), reviewed_by: reviewer });
 });
@@ -409,11 +425,29 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
     }
   });
 
+  const createdEvent = db.get('SELECT * FROM events WHERE id = ?', [eventId]);
   const io = req.app.get('io');
-  if (io) io.emit('events:changed', { eventId, status: finalStatus });
+  if (io) {
+    io.emit('events:changed', {
+      eventId,
+      status: finalStatus,
+      type: finalStatus === 'published' ? 'published' : 'updated',
+      event:
+        finalStatus === 'published' && createdEvent
+          ? {
+              id: createdEvent.id,
+              title: createdEvent.title,
+              category: createdEvent.category,
+              event_date: createdEvent.event_date,
+              club_name: councilClub.name,
+              requires_qr: createdEvent.requires_qr,
+            }
+          : null,
+    });
+  }
 
   res.status(201).json({
-    event: db.get('SELECT * FROM events WHERE id = ?', [eventId]),
+    event: createdEvent,
     message:
       finalStatus === 'published'
         ? `Fest "${String(title).trim()}" published live!`

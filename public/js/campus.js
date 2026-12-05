@@ -2,7 +2,7 @@
  * Public Read-Only Campus Hub (Calendar with Reviews & Photos, Placements, Hackathons, Achievements)
  */
 (() => {
-  const { api, escapeHtml, formatDate, showToast } = window.App;
+  const { api, escapeHtml, formatDate, showToast, showNewEventNotice, checkAndShowLatestEventNotice } = window.App;
 
   const state = {
     authUser: null,
@@ -31,6 +31,7 @@
     try {
       const data = await api('/api/affairs/public/showcase');
       state.events = data.calendarEvents || [];
+      checkAndShowLatestEventNotice(state.events);
       state.hackathons = data.hackathons || [];
       state.placements = data.placements || [];
       state.placementStats = data.placementStats || null;
@@ -393,10 +394,13 @@
     } catch (_) {}
     await loadShowcase();
 
-    // Live auto-update calendar whenever a club posts an event or Super Admin / Council Head approves or updates one
+    // Live auto-update calendar + student notification whenever a club posts or Super Admin approves an event
     if (typeof window.io === 'function') {
       const socket = window.io();
-      socket.on('events:changed', () => {
+      socket.on('events:changed', (payload) => {
+        if (payload?.type === 'published' && payload?.event) {
+          showNewEventNotice(payload.event, { live: true });
+        }
         loadShowcase();
       });
     }

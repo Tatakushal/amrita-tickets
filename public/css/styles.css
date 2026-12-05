@@ -1079,6 +1079,37 @@ tr:last-child td { border-bottom: none; }
 .toast.success { border-left-color: var(--mint); }
 .toast.error   { border-left-color: var(--danger); }
 
+.student-new-event-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #fffaf0 0%, #fdf1e6 100%);
+  border: 1.5px solid var(--border-ink);
+  border-left: 5px solid var(--primary);
+  box-shadow: 4px 4px 0px #dfd3c0;
+  font-size: 0.86rem;
+}
+
+.student-new-event-bar .new-ev-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.student-new-event-bar .new-ev-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .modal-backdrop {
   position: fixed;
   inset: 0;

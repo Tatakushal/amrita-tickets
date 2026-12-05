@@ -329,6 +329,64 @@ window.App = (() => {
     backdrop.querySelector('#forgot-pw-email').focus();
   }
 
+  /**
+   * Subtle, dismissible student notification banner whenever a new event is published.
+   * Tracks the last dismissed event ID in localStorage so students see newly added events
+   * both in real time (via Socket.IO) and on their next visit without nagging.
+   */
+  function showNewEventNotice(ev, { extraCount = 0, live = false } = {}) {
+    if (!ev || !ev.id) return;
+    const dismissedId = Number(localStorage.getItem('amrita_dismissed_event_id') || 0);
+    if (!live && Number(ev.id) <= dismissedId) return;
+
+    const main = document.querySelector('main.container');
+    if (!main) return;
+
+    let bar = document.getElementById('student-new-event-bar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'student-new-event-bar';
+      bar.className = 'student-new-event-bar';
+      bar.setAttribute('role', 'status');
+      main.prepend(bar);
+    }
+
+    const isFest = String(ev.category || '').toLowerCase() === 'fest';
+    const moreText = extraCount > 0 ? ` (+${extraCount} more new)` : '';
+    bar.innerHTML = `
+      <div class="new-ev-left">
+        <span class="pill ${isFest ? 'pill-warning' : 'pill-primary'}">${isFest ? '★ New Fest' : 'New Event'}</span>
+        <span class="new-ev-text">
+          <strong>${escapeHtml(ev.title)}</strong>
+          <span class="muted"> &middot; ${escapeHtml(ev.club_name || ev.category || '')}${ev.event_date ? ` &middot; ${escapeHtml(formatDate(ev.event_date))}` : ''}${moreText}</span>
+        </span>
+      </div>
+      <div class="new-ev-actions">
+        <a href="/event.html?id=${ev.id}" class="btn btn-primary btn-sm">View &rarr;</a>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-dismiss-new-ev" aria-label="Dismiss notification">&times;</button>
+      </div>
+    `;
+
+    bar.querySelector('#btn-dismiss-new-ev')?.addEventListener('click', () => {
+      localStorage.setItem('amrita_dismissed_event_id', String(ev.id));
+      bar.remove();
+    });
+
+    if (live) {
+      showToast(`New ${isFest ? 'Fest' : 'Event'} Added: ${ev.title}`, 'success');
+    }
+  }
+
+  function checkAndShowLatestEventNotice(events) {
+    if (!Array.isArray(events) || !events.length) return;
+    const sorted = [...events].sort((a, b) => Number(b.id) - Number(a.id));
+    const latest = sorted[0];
+    const dismissedId = Number(localStorage.getItem('amrita_dismissed_event_id') || 0);
+    if (Number(latest.id) <= dismissedId) return;
+    const newCount = sorted.filter((e) => Number(e.id) > dismissedId).length;
+    showNewEventNotice(latest, { extraCount: dismissedId > 0 ? Math.max(0, newCount - 1) : 0, live: false });
+  }
+
   return {
     api,
     escapeHtml,
@@ -337,6 +395,8 @@ window.App = (() => {
     formatDate,
     policyLabel,
     openForgotPasswordModal,
+    showNewEventNotice,
+    checkAndShowLatestEventNotice,
     getConfig: () => cachedConfig,
   };
 })();

@@ -1,5 +1,5 @@
 (() => {
-  const { api, escapeHtml, showToast, loadBranding, formatDate, policyLabel } = window.App;
+  const { api, escapeHtml, showToast, loadBranding, formatDate, policyLabel, showNewEventNotice, checkAndShowLatestEventNotice } = window.App;
 
   const grid = document.getElementById('events-grid');
   const festSection = document.getElementById('fest-section');
@@ -61,6 +61,11 @@
     grid.innerHTML = '<div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div>';
     try {
       const { events } = await api(`/api/public/events?${params.toString()}`);
+
+      // Show subtle student notification banner for newly published events (when unfiltered)
+      if (!params.toString() && events.length) {
+        checkAndShowLatestEventNotice(events);
+      }
 
       const festEvents = events.filter((ev) => String(ev.category || '').toLowerCase() === 'fest');
       const regularEvents = events.filter((ev) => String(ev.category || '').toLowerCase() !== 'fest');
@@ -336,10 +341,13 @@
     await initFilters();
     await loadEvents();
 
-    // Live auto-refresh whenever an event is published, approved, updated, or booked
+    // Live auto-refresh + subtle notification whenever a new event is published or approved
     if (typeof window.io === 'function') {
       const socket = window.io();
-      socket.on('events:changed', () => {
+      socket.on('events:changed', (payload) => {
+        if (payload?.type === 'published' && payload?.event) {
+          showNewEventNotice(payload.event, { live: true });
+        }
         loadEvents();
       });
     }

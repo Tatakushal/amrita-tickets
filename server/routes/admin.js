@@ -475,7 +475,22 @@ router.post('/events/:id/review', (req, res) => {
   const io = req.app.get('io');
   if (io) {
     io.to(`event:${eventId}`).emit('event:updated', { eventId, type: 'admin_review', status: nextStatus });
-    io.emit('events:changed', { eventId, status: nextStatus });
+    io.emit('events:changed', {
+      eventId,
+      status: nextStatus,
+      type: nextStatus === 'published' ? 'published' : 'updated',
+      event:
+        nextStatus === 'published'
+          ? {
+              id: event.id,
+              title: event.title,
+              category: event.category,
+              event_date: event.event_date,
+              club_name: event.club_name,
+              requires_qr: event.requires_qr,
+            }
+          : null,
+    });
     io.emit(`club:notification:${event.club_id}`, {
       eventId,
       type: notifType,

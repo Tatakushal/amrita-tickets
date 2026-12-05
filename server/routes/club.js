@@ -565,7 +565,19 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
   const event = db.get('SELECT * FROM events WHERE id = ?', [createdId]);
   const io = req.app.get('io');
   if (io && finalStatus === 'published') {
-    io.emit('events:changed', { eventId: createdId, type: 'published' });
+    io.emit('events:changed', {
+      eventId: createdId,
+      status: 'published',
+      type: 'published',
+      event: {
+        id: event.id,
+        title: event.title,
+        category: event.category,
+        event_date: event.event_date,
+        club_name: club.name,
+        requires_qr: event.requires_qr,
+      },
+    });
   }
   res.status(201).json({
     event,
