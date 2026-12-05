@@ -384,6 +384,12 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
     });
   }
 
+  if (String(category || '').trim().toLowerCase() === 'fest') {
+    return res.status(403).json({
+      error: 'Fest events can only be uploaded by the Student Council.',
+    });
+  }
+
   if (start_time >= end_time) {
     return res.status(400).json({ error: 'End time must be after start time.' });
   }

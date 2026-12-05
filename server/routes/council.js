@@ -2,7 +2,10 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db/database');
 const { requireAuth } = require('../middleware/auth');
+const { upload, persistUploadedFile } = require('../middleware/upload');
 const { sendEventDecisionEmail } = require('../services/emailService');
+const { findVenueOverlap } = require('../services/seatAllocator');
+const { cloneVenueSeatsToEvent } = require('../db/seed');
 
 const router = express.Router();
 
@@ -277,6 +280,119 @@ router.get('/events/:id/export.csv', (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${slug}-council-report.csv"`);
   res.send(lines.join('\r\n'));
+});
+
+/**
+ * GET /api/council/venues
+ * Returns all campus venues so Student Council can schedule Fest events.
+ */
+router.get('/venues', (_req, res) => {
+  const venues = db.all('SELECT id, name, location, capacity, rows, seats_per_row, gender_split_default FROM venues ORDER BY name ASC');
+  res.json({ venues });
+});
+
+/**
+ * POST /api/council/events
+ * Exclusive endpoint for Student Council / Student Council Head (Super Admin) to upload Fest events.
+ */
+router.post('/events', upload.single('banner_file'), async (req, res) => {
+  const {
+    title,
+    description = '',
+    venue_id,
+    event_date,
+    start_time,
+    end_time,
+    capacity,
+    seating_policy = 'mixed',
+    allow_group_booking = '0',
+    max_group_size = '4',
+    is_paid = '0',
+    ticket_price = '0',
+    banner_url = '',
+  } = req.body || {};
+
+  if (!title || !venue_id || !event_date || !start_time || !end_time) {
+    return res.status(400).json({ error: 'Title, venue, event date, start time, and end time are required.' });
+  }
+  if (start_time >= end_time) {
+    return res.status(400).json({ error: 'End time must be after start time.' });
+  }
+
+  const venue = db.get('SELECT * FROM venues WHERE id = ?', [Number(venue_id)]);
+  if (!venue) return res.status(404).json({ error: 'Selected venue does not exist.' });
+
+  const overlap = findVenueOverlap(db, {
+    venueId: venue.id,
+    eventDate: event_date,
+    startTime: start_time,
+    endTime: end_time,
+  });
+  if (overlap) {
+    return res.status(409).json({
+      error: `Venue "${venue.name}" is already booked on ${event_date} from ${overlap.start_time} to ${overlap.end_time} ("${overlap.title}").`,
+    });
+  }
+
+  // Ensure an official "Student Council" host club record exists for Fest events
+  let councilClub = db.get(`SELECT * FROM clubs WHERE LOWER(name) = 'student council'`);
+  if (!councilClub) {
+    const dummyHash = bcrypt.hashSync(String(Date.now()) + Math.random(), 10);
+    const ins = db.run(
+      `INSERT INTO clubs (name, category, description, contact_email, password_hash, approved, can_publish_directly)
+       VALUES ('Student Council', 'Fest', 'Official Student Council of Amrita Vishwa Vidyapeetham (Amaravati)', 'studentcouncil@amrita.edu', ?, 1, 1)`,
+      [dummyHash]
+    );
+    councilClub = db.get('SELECT * FROM clubs WHERE id = ?', [ins.lastInsertRowid]);
+  }
+
+  const activeSeatsCount = db.get(`SELECT COUNT(*) AS cnt FROM seats WHERE venue_id = ? AND status = 'active'`, [venue.id])?.cnt || venue.capacity;
+  const finalCapacity = Math.min(Math.max(1, Number(capacity) || activeSeatsCount), activeSeatsCount);
+  const canPublishDirect = req.auth.role === 'super_admin' || Boolean(req.auth.is_head);
+  const finalStatus = canPublishDirect ? 'published' : 'pending';
+  const finalPolicy = ['mixed', 'gender_split_lr', 'venue_zones'].includes(seating_policy) ? seating_policy : 'mixed';
+  const finalBanner = req.file ? await persistUploadedFile(req.file) : String(banner_url || '').trim();
+
+  let eventId;
+  db.transaction((tx) => {
+    const result = tx.run(
+      `INSERT INTO events
+        (club_id, venue_id, title, category, description, banner, event_date, start_time, end_time,
+         capacity, allocation_mode, seating_policy, allow_group_booking, max_group_size, is_paid, ticket_price, status, reviewed_by)
+       VALUES (?, ?, ?, 'Fest', ?, ?, ?, ?, ?, ?, 'next_available', ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        councilClub.id,
+        venue.id,
+        String(title).trim(),
+        String(description).trim(),
+        finalBanner,
+        String(event_date).trim(),
+        String(start_time).trim(),
+        String(end_time).trim(),
+        finalCapacity,
+        finalPolicy,
+        allow_group_booking === '1' || allow_group_booking === true ? 1 : 0,
+        Math.min(10, Math.max(1, Number(max_group_size) || 4)),
+        is_paid === '1' || is_paid === true ? 1 : 0,
+        Math.max(0, Number(ticket_price) || 0),
+        finalStatus,
+        canPublishDirect ? `${req.auth.name} (Council Head)` : '',
+      ]
+    );
+    eventId = result.lastInsertRowid;
+    cloneVenueSeatsToEvent(tx, eventId, venue.id, finalPolicy);
+  });
+
+  const io = req.app.get('io');
+  if (io) io.emit('events:changed', { eventId, status: finalStatus });
+
+  res.status(201).json({
+    event: db.get('SELECT * FROM events WHERE id = ?', [eventId]),
+    message:
+      finalStatus === 'published'
+        ? `Fest "${String(title).trim()}" published live!`
+        : `Fest "${String(title).trim()}" submitted for Student Council Head approval.`,
+  });
 });
 
 module.exports = router;

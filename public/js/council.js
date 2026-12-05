@@ -24,10 +24,18 @@
   }
 
   async function loadAll() {
-    const [overview, { members }] = await Promise.all([
+    const [overview, { members }, { venues }] = await Promise.all([
       api('/api/council/overview'),
       api('/api/council/members'),
+      api('/api/council/venues'),
     ]);
+
+    const festVenueSel = document.getElementById('council-fest-venue');
+    if (festVenueSel) {
+      festVenueSel.innerHTML = venues.length
+        ? venues.map((v) => `<option value="${v.id}">${escapeHtml(v.name)} (${v.capacity} seats · ${escapeHtml(v.location)})</option>`).join('')
+        : '<option value="">No venues added yet</option>';
+    }
 
     const t = overview.totals;
     const canApprove = Boolean(overview.canApproveEvents);
@@ -265,6 +273,23 @@
       await checkSession();
     } catch (err) {
       showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('btn-toggle-fest-form')?.addEventListener('click', () => {
+    document.getElementById('council-fest-form')?.classList.toggle('hidden');
+  });
+
+  document.getElementById('council-fest-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const res = await api('/api/council/events', { method: 'POST', body: new FormData(e.target) });
+      showToast(res.message || 'Fest event created!', 'success');
+      e.target.reset();
+      document.getElementById('council-fest-form')?.classList.add('hidden');
+      await loadAll();
+    } catch (err) {
+      showToast(err.message || 'Failed to upload Fest event.', 'error');
     }
   });
 
