@@ -59,11 +59,18 @@ router.get('/members', (_req, res) => {
   res.json({ members });
 });
 
+function requireCouncilHead(req, res, next) {
+  if (req.auth?.role === 'super_admin' || Boolean(req.auth?.is_head)) {
+    return next();
+  }
+  return res.status(403).json({ error: 'Only Student Council Head (Super Admin) can manage Student Council accounts.' });
+}
+
 /**
  * POST /api/council/members
- * Add a Student Council office bearer (or Student Council Head) with optional portal login.
+ * Add a Student Council office bearer (only Student Council Head / Super Admin).
  */
-router.post('/members', (req, res) => {
+router.post('/members', requireCouncilHead, (req, res) => {
   const {
     name,
     roll_number = '',
@@ -121,7 +128,7 @@ router.post('/members', (req, res) => {
 /**
  * PATCH /api/council/members/:id
  */
-router.patch('/members/:id', (req, res) => {
+router.patch('/members/:id', requireCouncilHead, (req, res) => {
   const member = db.get('SELECT * FROM council_members WHERE id = ?', [Number(req.params.id)]);
   if (!member) return res.status(404).json({ error: 'Council member not found.' });
 
@@ -152,7 +159,7 @@ router.patch('/members/:id', (req, res) => {
 /**
  * DELETE /api/council/members/:id
  */
-router.delete('/members/:id', (req, res) => {
+router.delete('/members/:id', requireCouncilHead, (req, res) => {
   db.run('DELETE FROM council_members WHERE id = ?', [Number(req.params.id)]);
   res.json({ ok: true });
 });
