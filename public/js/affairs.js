@@ -216,6 +216,7 @@
     window.addEventListener('sa:auth-ready', () => checkSession());
     window.addEventListener('sa:tab-activated', (e) => {
       if (e.detail?.tab === 'reports') generateReport();
+      if (e.detail?.tab === 'calendar') loadShowcaseData();
     });
   }
 
@@ -770,11 +771,13 @@
 
       listWrap.innerHTML = all.length
         ? all
-            .map((it) =>
-              it.kind === 'event'
-                ? `<div class="sa-queue-item"><div><span class="pill pill-primary">Event</span> <strong style="margin-left:6px;">${escapeHtml(it.data.title)}</strong><div class="muted" style="font-size:0.8rem;">${formatDate(it.data.event_date)} &middot; ${escapeHtml(it.data.club_name)}</div></div><button type="button" class="sa-btn sa-btn-sm btn-open-event-rev" data-id="${it.data.id}">Review &amp; Photos</button></div>`
-                : `<div class="sa-queue-item"><div><span class="pill pill-success">Hackathon</span> <strong style="margin-left:6px;">${escapeHtml(it.data.title)}</strong><div class="muted" style="font-size:0.8rem;">${formatDate(it.data.event_date)} &middot; ${escapeHtml(it.data.prize)}</div></div><button type="button" class="sa-btn sa-btn-sm btn-open-hack" data-id="${it.data.id}">Details</button></div>`
-            )
+            .map((it) => {
+              if (it.kind === 'event') {
+                const isFest = String(it.data.category || '').toLowerCase() === 'fest';
+                return `<div class="sa-queue-item"><div><span class="pill ${isFest ? 'pill-warning' : 'pill-primary'}">${isFest ? '★ Fest' : escapeHtml(it.data.category || 'Event')}</span> <strong style="margin-left:6px;">${escapeHtml(it.data.title)}</strong><div class="muted" style="font-size:0.8rem;">${formatDate(it.data.event_date)} &middot; ${escapeHtml(it.data.club_name)}</div></div><button type="button" class="sa-btn sa-btn-sm btn-open-event-rev" data-id="${it.data.id}">Review &amp; Photos</button></div>`;
+              }
+              return `<div class="sa-queue-item"><div><span class="pill pill-success">Hackathon</span> <strong style="margin-left:6px;">${escapeHtml(it.data.title)}</strong><div class="muted" style="font-size:0.8rem;">${formatDate(it.data.event_date)} &middot; ${escapeHtml(it.data.prize)}</div></div><button type="button" class="sa-btn sa-btn-sm btn-open-hack" data-id="${it.data.id}">Details</button></div>`;
+            })
             .join('')
         : `<p class="muted">No events or hackathons scheduled yet.</p>`;
       bindCalendarClicks(listWrap);
@@ -792,11 +795,14 @@
       const dObj = new Date(state.calYear, state.calMonth, i - startW + 1);
       const iso = `${dObj.getFullYear()}-${String(dObj.getMonth() + 1).padStart(2, '0')}-${String(dObj.getDate()).padStart(2, '0')}`;
       const chips = (byDate.get(iso) || [])
-        .map((it) =>
-          it.kind === 'event'
-            ? `<button type="button" class="cal-chip event btn-open-event-rev" data-id="${it.data.id}">${escapeHtml(it.data.title)}</button>`
-            : `<button type="button" class="cal-chip hackathon btn-open-hack" data-id="${it.data.id}">${escapeHtml(it.data.title)}</button>`
-        )
+        .map((it) => {
+          if (it.kind === 'event') {
+            const isFest = String(it.data.category || '').toLowerCase() === 'fest';
+            const tip = `${it.data.title} — ${it.data.club_name} (${it.data.venue_name}, ${it.data.start_time})`;
+            return `<button type="button" class="cal-chip ${isFest ? 'fest' : 'event'} btn-open-event-rev" data-id="${it.data.id}" title="${escapeHtml(tip)}">${isFest ? '★ ' : ''}${escapeHtml(it.data.title)}</button>`;
+          }
+          return `<button type="button" class="cal-chip hackathon btn-open-hack" data-id="${it.data.id}">${escapeHtml(it.data.title)}</button>`;
+        })
         .join('');
       cells += `<div class="cal-cell ${dObj.getMonth() !== state.calMonth ? 'other-month' : ''} ${iso === todayStr ? 'is-today' : ''}"><div class="cal-day-num"><span>${dObj.getDate()}</span></div>${chips}</div>`;
     }
@@ -1162,4 +1168,12 @@
   buildYearOptions(document.getElementById('rep-year'), 2022);
   syncReportControls();
   checkSession();
+
+  // Live auto-refresh calendar whenever any club posts a published event or Super Admin / Council Head approves or updates an event
+  if (typeof window.io === 'function') {
+    const socket = window.io();
+    socket.on('events:changed', () => {
+      if (state.user) loadShowcaseData();
+    });
+  }
 })();

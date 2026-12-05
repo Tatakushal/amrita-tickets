@@ -86,7 +86,7 @@
               <div class="card" style="margin-bottom:12px;padding:14px;">
                 <div class="flex-between">
                   <div>
-                    <span class="pill pill-primary">Event</span>
+                    <span class="pill ${String(ev.category || '').toLowerCase() === 'fest' ? 'pill-warning' : 'pill-primary'}">${String(ev.category || '').toLowerCase() === 'fest' ? '★ Fest' : escapeHtml(ev.category || 'Event')}</span>
                     <strong style="margin-left:8px;">${escapeHtml(ev.title)}</strong>
                     <div class="muted" style="font-size:0.82rem;margin-top:4px;">${formatDate(ev.event_date)} &middot; ${escapeHtml(ev.club_name)} &middot; ${escapeHtml(ev.venue_name)}</div>
                   </div>
@@ -130,11 +130,14 @@
       const iso = `${dObj.getFullYear()}-${String(dObj.getMonth() + 1).padStart(2, '0')}-${String(dObj.getDate()).padStart(2, '0')}`;
       const listDay = byDate.get(iso) || [];
       const chips = listDay
-        .map((it) =>
-          it.kind === 'event'
-            ? `<button type="button" class="cal-chip event pub-open-ev" data-id="${it.data.id}">${escapeHtml(it.data.title)}</button>`
-            : `<button type="button" class="cal-chip hackathon pub-open-hack" data-id="${it.data.id}">${escapeHtml(it.data.title)}</button>`
-        )
+        .map((it) => {
+          if (it.kind === 'event') {
+            const isFest = String(it.data.category || '').toLowerCase() === 'fest';
+            const tip = `${it.data.title} — ${it.data.club_name} (${it.data.venue_name}, ${it.data.start_time})`;
+            return `<button type="button" class="cal-chip ${isFest ? 'fest' : 'event'} pub-open-ev" data-id="${it.data.id}" title="${escapeHtml(tip)}">${isFest ? '★ ' : ''}${escapeHtml(it.data.title)}</button>`;
+          }
+          return `<button type="button" class="cal-chip hackathon pub-open-hack" data-id="${it.data.id}">${escapeHtml(it.data.title)}</button>`;
+        })
         .join('');
       cells += `<div class="cal-cell ${other ? 'other-month' : ''} ${iso === todayStr ? 'is-today' : ''}"><div class="cal-day-num"><span>${dObj.getDate()}</span></div>${chips}</div>`;
     }
@@ -389,5 +392,13 @@
       if (me?.authenticated) state.authUser = me.user;
     } catch (_) {}
     await loadShowcase();
+
+    // Live auto-update calendar whenever a club posts an event or Super Admin / Council Head approves or updates one
+    if (typeof window.io === 'function') {
+      const socket = window.io();
+      socket.on('events:changed', () => {
+        loadShowcase();
+      });
+    }
   })();
 })();

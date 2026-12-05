@@ -630,6 +630,7 @@ router.patch('/events/:id', (req, res) => {
   const io = req.app.get('io');
   if (io) {
     io.to(`event:${event.id}`).emit('event:updated', { eventId: event.id, type: 'settings' });
+    io.emit('events:changed', { eventId: event.id, status: nextStatus });
   }
 
   const updated = db.get('SELECT * FROM events WHERE id = ?', [event.id]);

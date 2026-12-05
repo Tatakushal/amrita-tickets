@@ -154,6 +154,11 @@ router.post(
       [eventId, String(summary).trim(), String(highlights).trim(), JSON.stringify(photos), actor]
     );
 
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('events:changed', { eventId, type: 'review_updated' });
+    }
+
     res.json({ ok: true, message: 'Event review & photos saved!', photos });
   }
 );
