@@ -378,6 +378,9 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
     requires_seating = '1',
     unlimited_capacity = '0',
     allowed_years = '',
+    compulsory_mode = 'optional',
+    is_compulsory = '0',
+    compulsory_for = '',
     excluded_seat_ids = '[]',
     seat_overrides = '{}',
     organizer_member_ids = '[]',
@@ -480,6 +483,21 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
   );
   const allowedYearsStr = cleanYears.length > 0 && cleanYears.length < VALID_YEARS.length ? cleanYears.join(',') : '';
 
+  const compulsoryFlag =
+    compulsory_mode === 'all' ||
+    compulsory_mode === 'selected' ||
+    is_compulsory === true ||
+    is_compulsory === 'true' ||
+    is_compulsory === '1' ||
+    is_compulsory === 1
+      ? 1
+      : 0;
+  const compulsoryForStr = !compulsoryFlag
+    ? ''
+    : compulsory_mode === 'all'
+    ? 'All Students'
+    : String(compulsory_for || '').trim() || (allowedYearsStr ? allowedYearsStr.replace(/,/g, ', ') : 'Selected Students');
+
   // Determine active seats in venue (minus club-excluded seats) to cap event capacity when seating plan is enabled
   const activeVenueSeats = db.all(
     `SELECT id FROM seats WHERE venue_id = ? AND status = 'active'`,
@@ -524,8 +542,8 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
       `INSERT INTO events
         (club_id, venue_id, title, category, description, banner, event_date, start_time, end_time,
          status, capacity, allocation_mode, seating_policy, allow_group_booking, max_group_size,
-         is_paid, ticket_price, currency, requires_qr, requires_seating, unlimited_capacity, allowed_years)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'INR', ?, ?, ?, ?)`,
+         is_paid, ticket_price, currency, requires_qr, requires_seating, unlimited_capacity, allowed_years, is_compulsory, compulsory_for)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'INR', ?, ?, ?, ?, ?, ?)`,
       [
         club.id,
         venue.id,
@@ -548,6 +566,8 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
         requiresSeatingFlag,
         unlimitedFlag,
         allowedYearsStr,
+        compulsoryFlag,
+        compulsoryForStr,
       ]
     );
     const eventId = result.lastInsertRowid;
@@ -606,6 +626,8 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
         event_date: event.event_date,
         club_name: club.name,
         requires_qr: event.requires_qr,
+        is_compulsory: event.is_compulsory,
+        compulsory_for: event.compulsory_for,
       },
     });
   }

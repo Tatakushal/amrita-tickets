@@ -168,6 +168,7 @@
         <div class="flex-gap" style="margin-bottom:10px;">
           <span class="pill pill-primary">${escapeHtml(currentEvent.category)}</span>
           <span class="pill pill-muted">${escapeHtml(currentEvent.club_name)}</span>
+          ${currentEvent.is_compulsory ? `<span class="pill pill-danger">Compulsory: ${escapeHtml(currentEvent.compulsory_for || 'All Students')}</span>` : ''}
           ${yearsList.length ? `<span class="pill pill-info">Eligible: ${escapeHtml(yearsList.join(', '))}</span>` : ''}
           <span class="pill ${soldOut ? 'pill-danger' : 'pill-success'}">${isOpenEntry ? 'Open Entry • No QR Pass Needed' : isUnlimited ? 'Unlimited Passes (No Student Limit)' : soldOut ? 'Closed / Sold Out' : `${remaining} ${isNoSeating ? 'passes' : 'seats'} remaining`}</span>
         </div>
@@ -183,6 +184,7 @@
               : `💺 ${escapeHtml(policyLabel(currentEvent.seating_policy))} &bull; Mode: <strong>${currentEvent.allocation_mode === 'designated' ? 'Designated Seat' : 'Next-Available at Check-In'}</strong>`
           }
           ${yearsList.length ? `<br />🎓 <strong>Restricted to:</strong> ${escapeHtml(yearsList.join(', '))}` : ''}
+          ${currentEvent.is_compulsory ? `<br />⚠️ <strong>Mandatory Attendance:</strong> Compulsory for ${escapeHtml(currentEvent.compulsory_for || 'All Students')}` : ''}
         </p>
       `;
 

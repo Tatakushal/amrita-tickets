@@ -259,6 +259,21 @@
             </div>
           </div>
 
+          <div class="form-row" style="margin-bottom:16px;">
+            <div class="form-group">
+              <label>Attendance Requirement</label>
+              <select name="compulsory_mode" id="club-compulsory-mode">
+                <option value="optional">Optional / Voluntary</option>
+                <option value="all">Compulsory for All Students</option>
+                <option value="selected">Compulsory for Selected Students / Years / Dept</option>
+              </select>
+            </div>
+            <div class="form-group hidden" id="club-compulsory-for-wrap">
+              <label>Compulsory For (Specify who)</label>
+              <input name="compulsory_for" placeholder="e.g. All 1st Year CSE &amp; AIE / Placement Batch" />
+            </div>
+          </div>
+
           <div class="form-group">
             <label>Event Description</label>
             <textarea name="description" rows="3" placeholder="Agenda, speakers, instructions..."></textarea>

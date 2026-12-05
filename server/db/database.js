@@ -111,6 +111,14 @@ function applySchemaAndMigrations() {
     sqlDb.run("ALTER TABLE events ADD COLUMN allowed_years TEXT NOT NULL DEFAULT ''");
     dirty = true;
   }
+  if (!eventCols.includes('is_compulsory')) {
+    sqlDb.run('ALTER TABLE events ADD COLUMN is_compulsory INTEGER NOT NULL DEFAULT 0');
+    dirty = true;
+  }
+  if (!eventCols.includes('compulsory_for')) {
+    sqlDb.run("ALTER TABLE events ADD COLUMN compulsory_for TEXT NOT NULL DEFAULT ''");
+    dirty = true;
+  }
 
   const userCols = all('PRAGMA table_info(users)').map((c) => c.name);
   if (!userCols.includes('department')) {

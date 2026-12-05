@@ -922,6 +922,14 @@
     syncEntryMode();
   }
 
+  const clubCompMode = document.getElementById('club-compulsory-mode');
+  const clubCompWrap = document.getElementById('club-compulsory-for-wrap');
+  if (clubCompMode && clubCompWrap) {
+    const syncComp = () => clubCompWrap.classList.toggle('hidden', clubCompMode.value !== 'selected');
+    clubCompMode.addEventListener('change', syncComp);
+    syncComp();
+  }
+
   (async () => {
     await loadBranding();
     await checkSession();

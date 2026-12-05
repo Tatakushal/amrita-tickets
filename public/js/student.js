@@ -86,6 +86,9 @@
               const yearBadgeHtml = yearsList.length
                 ? `<span class="pill pill-info">${escapeHtml(yearsList.join(', '))} Only</span>`
                 : '';
+              const compulsoryBadgeHtml = ev.is_compulsory
+                ? `<span class="pill pill-danger">Compulsory: ${escapeHtml(ev.compulsory_for || 'All Students')}</span>`
+                : '';
               const remaining = Math.max(0, ev.capacity - ev.booked_count);
               const soldOut = !isOpenEntry && !isUnlimited && remaining === 0;
               const pct = !isUnlimited && ev.capacity > 0 ? Math.min(100, Math.round((ev.booked_count / ev.capacity) * 100)) : 0;
@@ -115,6 +118,7 @@
                     <div class="fest-host-row">
                       <span class="fest-host-tag">Presented by ${escapeHtml(ev.club_name || 'Student Council')}</span>
                       <div class="flex-gap">
+                        ${compulsoryBadgeHtml}
                         ${yearBadgeHtml}
                         ${!isOpenEntry && ev.allow_group_booking ? `<span class="pill pill-info">Groups up to ${ev.max_group_size}</span>` : ''}
                       </div>
@@ -215,7 +219,10 @@
               <div class="event-body">
                 <div class="flex-between" style="gap:6px;">
                   <div class="event-club-line">${escapeHtml(ev.club_name)}</div>
-                  ${yearsList.length ? `<span class="pill pill-info" style="font-size:0.65rem;">${escapeHtml(yearsList.join(', '))}</span>` : ''}
+                  <div class="flex-gap" style="gap:4px;">
+                    ${ev.is_compulsory ? `<span class="pill pill-danger" style="font-size:0.65rem;">Compulsory${ev.compulsory_for ? `: ${escapeHtml(ev.compulsory_for)}` : ''}</span>` : ''}
+                    ${yearsList.length ? `<span class="pill pill-info" style="font-size:0.65rem;">${escapeHtml(yearsList.join(', '))}</span>` : ''}
+                  </div>
                 </div>
                 <h3 class="event-title">${escapeHtml(ev.title)}</h3>
                 <div class="event-meta">

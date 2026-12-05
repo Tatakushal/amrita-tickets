@@ -330,6 +330,9 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
     requires_seating = '1',
     unlimited_capacity = '0',
     allowed_years = '',
+    compulsory_mode = 'optional',
+    is_compulsory = '0',
+    compulsory_for = '',
     banner_url = '',
   } = req.body || {};
 
@@ -407,6 +410,21 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
   );
   const allowedYearsStr = cleanYears.length > 0 && cleanYears.length < VALID_YEARS.length ? cleanYears.join(',') : '';
 
+  const compulsoryFlag =
+    compulsory_mode === 'all' ||
+    compulsory_mode === 'selected' ||
+    is_compulsory === true ||
+    is_compulsory === 'true' ||
+    is_compulsory === '1' ||
+    is_compulsory === 1
+      ? 1
+      : 0;
+  const compulsoryForStr = !compulsoryFlag
+    ? ''
+    : compulsory_mode === 'all'
+    ? 'All Students'
+    : String(compulsory_for || '').trim() || (allowedYearsStr ? allowedYearsStr.replace(/,/g, ', ') : 'Selected Students');
+
   const activeSeatsCount = db.get(`SELECT COUNT(*) AS cnt FROM seats WHERE venue_id = ? AND status = 'active'`, [venue.id])?.cnt || venue.capacity;
   const finalCapacity = unlimitedFlag
     ? 0
@@ -423,8 +441,8 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
     const result = tx.run(
       `INSERT INTO events
         (club_id, venue_id, title, category, description, banner, event_date, start_time, end_time,
-         capacity, allocation_mode, seating_policy, allow_group_booking, max_group_size, is_paid, ticket_price, status, reviewed_by, requires_qr, requires_seating, unlimited_capacity, allowed_years)
-       VALUES (?, ?, ?, 'Fest', ?, ?, ?, ?, ?, ?, 'next_available', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         capacity, allocation_mode, seating_policy, allow_group_booking, max_group_size, is_paid, ticket_price, status, reviewed_by, requires_qr, requires_seating, unlimited_capacity, allowed_years, is_compulsory, compulsory_for)
+       VALUES (?, ?, ?, 'Fest', ?, ?, ?, ?, ?, ?, 'next_available', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         councilClub.id,
         venue.id,
@@ -446,6 +464,8 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
         requiresSeatingFlag,
         unlimitedFlag,
         allowedYearsStr,
+        compulsoryFlag,
+        compulsoryForStr,
       ]
     );
     eventId = result.lastInsertRowid;
@@ -470,6 +490,8 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
               event_date: createdEvent.event_date,
               club_name: councilClub.name,
               requires_qr: createdEvent.requires_qr,
+              is_compulsory: createdEvent.is_compulsory,
+              compulsory_for: createdEvent.compulsory_for,
             }
           : null,
     });

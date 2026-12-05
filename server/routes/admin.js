@@ -488,6 +488,8 @@ router.post('/events/:id/review', (req, res) => {
               event_date: event.event_date,
               club_name: event.club_name,
               requires_qr: event.requires_qr,
+              is_compulsory: event.is_compulsory,
+              compulsory_for: event.compulsory_for,
             }
           : null,
     });

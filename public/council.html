@@ -127,6 +127,20 @@
                 <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;font-size:0.82rem;"><input type="checkbox" name="allowed_years" value="PG" style="width:auto;min-height:auto;" /> PG / M.Tech</label>
               </div>
             </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Attendance Requirement</label>
+                <select name="compulsory_mode">
+                  <option value="optional">Optional / Voluntary</option>
+                  <option value="all">Compulsory for All Students</option>
+                  <option value="selected">Compulsory for Selected Students / Years</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Compulsory For (if Selected)</label>
+                <input name="compulsory_for" placeholder="e.g. All 1st &amp; 2nd Year Students" />
+              </div>
+            </div>
             <div class="form-group"><label>Fest Description</label><textarea name="description" rows="2" placeholder="Schedule, highlights, entry guidelines..."></textarea></div>
             <button type="submit" class="btn btn-primary">Publish / Submit Fest Event</button>
           </form>

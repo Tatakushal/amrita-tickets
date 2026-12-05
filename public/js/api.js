@@ -352,10 +352,17 @@ window.App = (() => {
     }
 
     const isFest = String(ev.category || '').toLowerCase() === 'fest';
+    const isComp = Boolean(ev.is_compulsory);
+    const badgeClass = isComp ? 'pill-danger' : isFest ? 'pill-warning' : 'pill-primary';
+    const badgeLabel = isComp
+      ? `Compulsory${ev.compulsory_for ? ` · ${escapeHtml(ev.compulsory_for)}` : ''}`
+      : isFest
+      ? '★ New Fest'
+      : 'New Event';
     const moreText = extraCount > 0 ? ` (+${extraCount} more new)` : '';
     bar.innerHTML = `
       <div class="new-ev-left">
-        <span class="pill ${isFest ? 'pill-warning' : 'pill-primary'}">${isFest ? '★ New Fest' : 'New Event'}</span>
+        <span class="pill ${badgeClass}">${badgeLabel}</span>
         <span class="new-ev-text">
           <strong>${escapeHtml(ev.title)}</strong>
           <span class="muted"> &middot; ${escapeHtml(ev.club_name || ev.category || '')}${ev.event_date ? ` &middot; ${escapeHtml(formatDate(ev.event_date))}` : ''}${moreText}</span>
