@@ -301,8 +301,44 @@ async function sendGraceMarksEmail({ to, studentName, rollNumber, semesterLabel,
   }
 }
 
+/**
+ * Sends a 6-digit password reset code to Super Admin, Club, Club Member, or Student Council.
+ */
+async function sendPasswordResetEmail({ to, name, code }) {
+  if (!to) return { ok: false, skipped: true };
+  try {
+    const transporter = await getTransporter();
+    const settings = db.getSettings();
+    const collegeName = settings.college_name || 'Amrita Vishwa Vidyapeetham (Amaravati)';
+    const html = `
+      <div style="font-family:system-ui,-apple-system,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e6dfd4;border-radius:12px;">
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:#a9264b;font-weight:700;">${collegeName} · Account Security</div>
+        <h2 style="margin:8px 0 12px;color:#1f1b1a;">Password Reset Code</h2>
+        <p style="margin:0 0 12px;">Hello <strong>${name || 'User'}</strong>,</p>
+        <p style="margin:0 0 14px;">Use this 6-digit verification code to reset your password. It expires in <strong>15 minutes</strong>:</p>
+        <div style="background:#faf5ec;border:2px solid #a9264b;border-radius:10px;padding:16px;text-align:center;font-size:28px;font-weight:800;letter-spacing:8px;color:#1f1b1a;margin-bottom:14px;">
+          ${code}
+        </div>
+        <p style="font-size:12px;color:#665f58;margin:0;">If you did not request a password reset, you can safely ignore this email.</p>
+      </div>`;
+    const info = await transporter.sendMail({
+      from: config.smtp.from,
+      to,
+      subject: `[Password Reset Code] ${collegeName}`,
+      html,
+    });
+    const previewUrl = nodemailer.getTestMessageUrl(info);
+    if (previewUrl) console.log(`[Email] Password reset preview for ${to}: ${previewUrl}`);
+    return { ok: true, previewUrl: previewUrl || null };
+  } catch (err) {
+    console.error('[Email] Failed to send password reset email:', err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
 module.exports = {
   sendBookingConfirmationEmail,
   sendSeatAssignedEmail,
   sendGraceMarksEmail,
+  sendPasswordResetEmail,
 };

@@ -94,6 +94,8 @@ async function createApp() {
     app.use('/api', csrfOriginGuard);
     app.use('/api/auth/login', authRateLimiter);
     app.use('/api/auth/club/register', authRateLimiter);
+    app.use('/api/auth/forgot-password', authRateLimiter);
+    app.use('/api/auth/reset-password', authRateLimiter);
     app.use('/api/student/book', publicActionLimiter);
     app.use('/api/student/tickets', publicActionLimiter);
     app.use('/api/affairs/public/student-updates', publicActionLimiter);

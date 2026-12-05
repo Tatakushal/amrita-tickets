@@ -239,6 +239,96 @@ window.App = (() => {
     return 'Open / Mixed Seating';
   }
 
+  function openForgotPasswordModal(role = 'club') {
+    let backdrop = document.getElementById('global-forgot-pw-modal');
+    if (!backdrop) {
+      backdrop = document.createElement('div');
+      backdrop.id = 'global-forgot-pw-modal';
+      backdrop.className = 'modal-backdrop';
+      backdrop.innerHTML = `
+        <div class="modal" style="max-width:440px;">
+          <div class="flex-between" style="margin-bottom:10px;">
+            <h3 style="margin:0;">Reset Password</h3>
+            <button type="button" id="close-forgot-pw-modal" class="btn btn-secondary btn-sm">Close</button>
+          </div>
+          <p class="muted" style="font-size:0.84rem;margin-top:0;">
+            Enter your registered email to receive a 6-digit reset code (valid for 15 minutes).
+          </p>
+          <form id="forgot-pw-req-form" style="margin-bottom:14px;">
+            <input type="hidden" id="forgot-pw-role" name="role" />
+            <div class="form-group">
+              <label>Registered Email *</label>
+              <input id="forgot-pw-email" name="email" type="email" required placeholder="you@amrita.edu" />
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Send 6-Digit Reset Code</button>
+          </form>
+          <form id="forgot-pw-verify-form" class="hidden" style="padding-top:12px;border-top:1px solid var(--border);">
+            <div class="form-group">
+              <label>6-Digit Verification Code *</label>
+              <input id="forgot-pw-code" name="code" type="text" inputmode="numeric" maxlength="6" required placeholder="123456" />
+            </div>
+            <div class="form-group">
+              <label>New Strong Password * (min 8 chars, A-Z, a-z, 0-9)</label>
+              <input id="forgot-pw-new" name="new_password" type="password" minlength="8" required placeholder="NewStrong@2026" />
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Verify Code &amp; Reset Password</button>
+          </form>
+        </div>
+      `;
+      document.body.appendChild(backdrop);
+
+      backdrop.querySelector('#close-forgot-pw-modal').addEventListener('click', () => {
+        backdrop.classList.remove('open');
+      });
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) backdrop.classList.remove('open');
+      });
+
+      backdrop.querySelector('#forgot-pw-req-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const roleVal = backdrop.querySelector('#forgot-pw-role').value;
+        const emailVal = backdrop.querySelector('#forgot-pw-email').value.trim();
+        try {
+          const res = await api('/api/auth/forgot-password', {
+            method: 'POST',
+            body: { role: roleVal, email: emailVal },
+          });
+          showToast(res.message || 'Reset code sent!', 'success');
+          backdrop.querySelector('#forgot-pw-verify-form').classList.remove('hidden');
+          backdrop.querySelector('#forgot-pw-code').focus();
+        } catch (err) {
+          showToast(err.message || 'Failed to send reset code.', 'error');
+        }
+      });
+
+      backdrop.querySelector('#forgot-pw-verify-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const roleVal = backdrop.querySelector('#forgot-pw-role').value;
+        const emailVal = backdrop.querySelector('#forgot-pw-email').value.trim();
+        const codeVal = backdrop.querySelector('#forgot-pw-code').value.trim();
+        const newPw = backdrop.querySelector('#forgot-pw-new').value;
+        try {
+          const res = await api('/api/auth/reset-password', {
+            method: 'POST',
+            body: { role: roleVal, email: emailVal, code: codeVal, new_password: newPw },
+          });
+          showToast(res.message || 'Password reset successfully!', 'success');
+          backdrop.querySelector('#forgot-pw-req-form').reset();
+          backdrop.querySelector('#forgot-pw-verify-form').reset();
+          backdrop.querySelector('#forgot-pw-verify-form').classList.add('hidden');
+          backdrop.classList.remove('open');
+        } catch (err) {
+          showToast(err.message || 'Reset failed.', 'error');
+        }
+      });
+    }
+
+    backdrop.querySelector('#forgot-pw-role').value = role;
+    backdrop.querySelector('#forgot-pw-verify-form').classList.add('hidden');
+    backdrop.classList.add('open');
+    backdrop.querySelector('#forgot-pw-email').focus();
+  }
+
   return {
     api,
     escapeHtml,
@@ -246,6 +336,7 @@ window.App = (() => {
     loadBranding,
     formatDate,
     policyLabel,
+    openForgotPasswordModal,
     getConfig: () => cachedConfig,
   };
 })();
@@ -258,4 +349,10 @@ window.loadBranding = window.App.loadBranding;
 
 document.addEventListener('DOMContentLoaded', () => {
   window.App.loadBranding();
+  document.querySelectorAll('[data-forgot-role]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      window.App.openForgotPasswordModal(btn.dataset.forgotRole || 'club');
+    });
+  });
 });

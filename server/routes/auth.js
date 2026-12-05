@@ -1,9 +1,11 @@
 const express = require('express');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const db = require('../db/database');
 const config = require('../config');
 const { signToken, setAuthCookie, clearAuthCookie, optionalAuth, requireAuth } = require('../middleware/auth');
 const { validateStrongPassword } = require('../middleware/security');
+const { sendPasswordResetEmail } = require('../services/emailService');
 
 const router = express.Router();
 
@@ -238,6 +240,108 @@ router.post('/change-password', requireAuth(['super_admin', 'council', 'club']),
   const nextHash = bcrypt.hashSync(String(new_password), 12);
   db.run(`UPDATE ${table} SET password_hash = ? WHERE id = ?`, [nextHash, rowId]);
   res.json({ ok: true, message: 'Password updated securely!' });
+});
+
+/**
+ * Helper: resolves an email to a login account for forgot-password flows.
+ */
+function findAccountForReset(role, email) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanEmail) return null;
+
+  if (role === 'super_admin') {
+    const a = db.get('SELECT id, name, email FROM admins WHERE LOWER(email) = LOWER(?)', [cleanEmail]);
+    return a ? { table: 'admins', dbRole: 'super_admin', id: a.id, name: a.name, email: a.email } : null;
+  }
+  if (role === 'club') {
+    const c = db.get('SELECT id, name, contact_email AS email FROM clubs WHERE LOWER(contact_email) = LOWER(?)', [cleanEmail]);
+    if (c) return { table: 'clubs', dbRole: 'club', id: c.id, name: c.name, email: c.email };
+    const m = db.get('SELECT id, name, email FROM club_members WHERE LOWER(email) = LOWER(?) AND can_login = 1', [cleanEmail]);
+    if (m) return { table: 'club_members', dbRole: 'club_member', id: m.id, name: m.name, email: m.email };
+    return null;
+  }
+  if (role === 'council') {
+    const cm = db.get('SELECT id, name, email FROM council_members WHERE LOWER(email) = LOWER(?) AND can_login = 1', [cleanEmail]);
+    return cm ? { table: 'council_members', dbRole: 'council', id: cm.id, name: cm.name, email: cm.email } : null;
+  }
+  return null;
+}
+
+/**
+ * POST /api/auth/forgot-password
+ * Generates a 6-digit hashed OTP code (15-min expiry) and emails it to the account.
+ * Always returns a generic 200 message to prevent account enumeration.
+ */
+router.post('/forgot-password', async (req, res) => {
+  const { role = 'club', email } = req.body || {};
+  if (!email || !String(email).includes('@')) {
+    return res.status(400).json({ error: 'Please enter a valid registered email address.' });
+  }
+
+  const acct = findAccountForReset(role, email);
+  if (acct) {
+    const code = String(crypto.randomInt(100000, 999999));
+    const codeHash = crypto.createHash('sha256').update(code).digest('hex');
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
+    // Invalidate any previous unused codes for this account
+    db.run('UPDATE password_reset_tokens SET used = 1 WHERE role = ? AND account_id = ? AND used = 0', [
+      acct.dbRole,
+      acct.id,
+    ]);
+    db.run(
+      `INSERT INTO password_reset_tokens (role, account_id, email, code_hash, expires_at)
+       VALUES (?, ?, ?, ?, ?)`,
+      [acct.dbRole, acct.id, acct.email, codeHash, expiresAt]
+    );
+
+    if (!config.smtp.host) {
+      console.log(`[Password Reset] ${acct.dbRole} (${acct.email}) -> 6-digit code: ${code}`);
+    }
+    sendPasswordResetEmail({ to: acct.email, name: acct.name, code }).catch(() => {});
+  }
+
+  res.json({
+    ok: true,
+    message: 'If an account with that email exists, a 6-digit reset code has been sent (valid for 15 minutes).',
+  });
+});
+
+/**
+ * POST /api/auth/reset-password
+ * Verifies the 6-digit OTP code and sets a new strong password.
+ */
+router.post('/reset-password', (req, res) => {
+  const { role = 'club', email, code, new_password } = req.body || {};
+  if (!email || !code || !new_password) {
+    return res.status(400).json({ error: 'Email, 6-digit reset code, and new password are required.' });
+  }
+
+  const policyErr = validateStrongPassword(new_password);
+  if (policyErr) return res.status(400).json({ error: policyErr });
+
+  const acct = findAccountForReset(role, email);
+  if (!acct) {
+    return res.status(400).json({ error: 'Invalid or expired reset code.' });
+  }
+
+  const codeHash = crypto.createHash('sha256').update(String(code).trim()).digest('hex');
+  const tokenRow = db.get(
+    `SELECT * FROM password_reset_tokens
+     WHERE role = ? AND account_id = ? AND code_hash = ? AND used = 0
+     ORDER BY id DESC LIMIT 1`,
+    [acct.dbRole, acct.id, codeHash]
+  );
+
+  if (!tokenRow || new Date(tokenRow.expires_at).getTime() < Date.now()) {
+    return res.status(400).json({ error: 'Invalid or expired reset code. Please request a new code.' });
+  }
+
+  const nextHash = bcrypt.hashSync(String(new_password), 12);
+  db.run(`UPDATE ${acct.table} SET password_hash = ? WHERE id = ?`, [nextHash, acct.id]);
+  db.run('UPDATE password_reset_tokens SET used = 1 WHERE role = ? AND account_id = ?', [acct.dbRole, acct.id]);
+
+  res.json({ ok: true, message: 'Password reset successfully! You can now sign in with your new password.' });
 });
 
 module.exports = router;

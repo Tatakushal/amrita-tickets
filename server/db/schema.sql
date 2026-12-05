@@ -439,3 +439,17 @@ CREATE TABLE IF NOT EXISTS student_notifications (
 );
 
 CREATE INDEX IF NOT EXISTS idx_student_notif_roll ON student_notifications(roll_number);
+
+-- 23. Password Reset Tokens (6-digit hashed OTP codes, 15-minute expiry)
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  role TEXT NOT NULL CHECK (role IN ('super_admin', 'club', 'club_member', 'council')),
+  account_id INTEGER NOT NULL,
+  email TEXT NOT NULL COLLATE NOCASE,
+  code_hash TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_pw_reset_email ON password_reset_tokens(email, used);
