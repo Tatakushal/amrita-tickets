@@ -63,7 +63,7 @@ async function createApp() {
         contentSecurityPolicy: {
           directives: {
             defaultSrc: ["'self'"],
-            scriptSrc: ["'self'", "'unsafe-inline'", 'https://unpkg.com', 'https://www.googletagmanager.com', 'https://www.google-analytics.com'],
+            scriptSrc: ["'self'", 'https://unpkg.com', 'https://www.googletagmanager.com', 'https://www.google-analytics.com'],
             styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
             fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
             imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
