@@ -81,9 +81,6 @@
             <option value="2022-2023">AY 2022–2023</option>
           </select>
           <button type="button" id="btn-top-add-ach" class="sa-btn sa-btn-primary sa-btn-sm editor-only">+ Achievement</button>
-          <a href="/api/admin/backup/sqlite" class="sa-btn sa-btn-sm" title="Download full SQLite database backup">Backup DB</a>
-          <button type="button" id="btn-open-hw-lock" class="sa-btn sa-btn-sm" title="Manage trusted Super Admin hardware devices">Hardware</button>
-          <button type="button" id="btn-open-change-pw" class="sa-btn sa-btn-sm">Password</button>
           <button id="btn-logout" type="button" class="sa-btn sa-btn-sm hidden">Sign Out</button>
         </div>
       </div>
@@ -210,9 +207,24 @@
           </div>
 
           <!-- Campus Event Utilization -->
-          <div class="sa-card">
+          <div class="sa-card" style="margin-bottom:20px;">
             <h3 style="margin-top:0;">Campus-Wide Event Utilization</h3>
             <div id="admin-analytics-table" class="sa-table-wrap"></div>
+          </div>
+
+          <!-- Separate Super Admin Security & Backup Controls -->
+          <div class="sa-card no-print">
+            <div class="flex-between">
+              <div>
+                <h3 style="margin:0 0 4px;">Super Admin Security &amp; Database Backup</h3>
+                <div class="muted" style="font-size:0.82rem;">Manage trusted hardware login lock, rotate your Super Admin password, or download a full SQLite backup.</div>
+              </div>
+              <div class="flex-gap">
+                <button type="button" id="btn-open-hw-lock" class="sa-btn sa-btn-sm" title="Manage trusted Super Admin hardware devices">Hardware Lock</button>
+                <button type="button" id="btn-open-change-pw" class="sa-btn sa-btn-sm">Change Password</button>
+                <a href="/api/admin/backup/sqlite" class="sa-btn sa-btn-sm" title="Download full SQLite database backup">Download Backup DB</a>
+              </div>
+            </div>
           </div>
         </section>
 
