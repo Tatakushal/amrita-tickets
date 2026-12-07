@@ -2,7 +2,7 @@
  * Public Read-Only Campus Hub (Calendar with Reviews & Photos, Placements, Hackathons, Achievements)
  */
 (() => {
-  const { api, escapeHtml, formatDate, showToast, showNewEventNotice, checkAndShowLatestEventNotice } = window.App;
+  const { api, escapeHtml, formatDate, formatTime, showToast, showNewEventNotice, checkAndShowLatestEventNotice } = window.App;
 
   const state = {
     authUser: null,
@@ -134,7 +134,7 @@
         .map((it) => {
           if (it.kind === 'event') {
             const isFest = String(it.data.category || '').toLowerCase() === 'fest';
-            const tip = `${it.data.title} — ${it.data.club_name} (${it.data.venue_name}, ${it.data.start_time})`;
+            const tip = `${it.data.title} — ${it.data.club_name} (${it.data.venue_name}, ${formatTime(it.data.start_time)})`;
             return `<button type="button" class="cal-chip ${isFest ? 'fest' : 'event'} pub-open-ev" data-id="${it.data.id}" title="${escapeHtml(tip)}">${isFest ? '★ ' : ''}${escapeHtml(it.data.title)}</button>`;
           }
           return `<button type="button" class="cal-chip hackathon pub-open-hack" data-id="${it.data.id}">${escapeHtml(it.data.title)}</button>`;

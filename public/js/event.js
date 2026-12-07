@@ -1,5 +1,5 @@
 (() => {
-  const { api, escapeHtml, showToast, loadBranding, formatDate, policyLabel } = window.App;
+  const { api, escapeHtml, showToast, loadBranding, formatDate, formatTime, policyLabel } = window.App;
 
   const params = new URLSearchParams(window.location.search);
   const eventId = Number(params.get('id'));
@@ -176,7 +176,7 @@
         </div>
         <h1>${escapeHtml(currentEvent.title)}</h1>
         <p style="margin-top:8px;">
-          📅 <strong>${escapeHtml(formatDate(currentEvent.event_date))}</strong> &bull; ${escapeHtml(currentEvent.start_time)} – ${escapeHtml(currentEvent.end_time)}<br />
+          📅 <strong>${escapeHtml(formatDate(currentEvent.event_date))}</strong> &bull; ${escapeHtml(formatTime(currentEvent.start_time))} – ${escapeHtml(formatTime(currentEvent.end_time))}<br />
           📍 <strong>${escapeHtml(currentEvent.venue_name)}</strong> (${escapeHtml(currentEvent.venue_location)})<br />
           ${
             isOpenEntry
@@ -213,7 +213,7 @@
               <h3 style="margin:6px 0 8px;color:#1a4d38;">No QR ticket booking is required!</h3>
               <p style="margin:0;font-size:0.88rem;color:var(--text);">
                 Simply arrive at <strong>${escapeHtml(currentEvent.venue_name)}</strong> (${escapeHtml(currentEvent.venue_location)}) on
-                <strong>${escapeHtml(formatDate(currentEvent.event_date))}</strong> between <strong>${escapeHtml(currentEvent.start_time)} – ${escapeHtml(currentEvent.end_time)}</strong>.
+                <strong>${escapeHtml(formatDate(currentEvent.event_date))}</strong> between <strong>${escapeHtml(formatTime(currentEvent.start_time))} – ${escapeHtml(formatTime(currentEvent.end_time))}</strong>.
               </p>
             </div>
             <p class="muted" style="font-size:0.84rem;margin:0 0 14px;">

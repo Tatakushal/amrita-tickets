@@ -394,16 +394,114 @@ window.App = (() => {
     showNewEventNotice(latest, { extraCount: dismissedId > 0 ? Math.max(0, newCount - 1) : 0, live: false });
   }
 
+  function formatTime(hhmm) {
+    if (!hhmm) return '';
+    const m = String(hhmm).trim().match(/^(\d{1,2}):(\d{2})/);
+    if (!m) return String(hhmm);
+    let h = parseInt(m[1], 10);
+    const min = m[2];
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12;
+    if (h === 0) h = 12;
+    return `${h}:${min} ${ampm}`;
+  }
+
+  /**
+   * Automatically replaces native <input type="time"> controls with a clean
+   * 12-hour (Hour : Minute + AM/PM) selector so every browser/OS uses 12-hour format
+   * while submitting canonical 24-hour HH:MM values to the backend for exact overlap checks.
+   */
+  function init12HourTimePickers() {
+    document.querySelectorAll('input[type="time"]').forEach((orig) => {
+      if (orig.dataset.time12Init === '1') return;
+      orig.dataset.time12Init = '1';
+
+      const wrap = document.createElement('div');
+      wrap.className = 'time12-picker';
+
+      const hrSel = document.createElement('select');
+      hrSel.setAttribute('aria-label', 'Hour');
+      for (let h = 1; h <= 12; h++) {
+        const opt = document.createElement('option');
+        opt.value = String(h);
+        opt.textContent = String(h).padStart(2, '0');
+        hrSel.appendChild(opt);
+      }
+
+      const minSel = document.createElement('select');
+      minSel.setAttribute('aria-label', 'Minute');
+      for (let m = 0; m < 60; m += 5) {
+        const opt = document.createElement('option');
+        opt.value = String(m).padStart(2, '0');
+        opt.textContent = String(m).padStart(2, '0');
+        minSel.appendChild(opt);
+      }
+
+      const ampmSel = document.createElement('select');
+      ampmSel.setAttribute('aria-label', 'AM or PM');
+      ['AM', 'PM'].forEach((p) => {
+        const opt = document.createElement('option');
+        opt.value = p;
+        opt.textContent = p;
+        ampmSel.appendChild(opt);
+      });
+
+      const syncFromOrig = () => {
+        const val = orig.value || orig.getAttribute('value') || '10:00';
+        const m = String(val).match(/^(\d{1,2}):(\d{2})/);
+        let h24 = m ? parseInt(m[1], 10) : 10;
+        let minVal = m ? Math.round(parseInt(m[2], 10) / 5) * 5 : 0;
+        if (minVal >= 60) minVal = 55;
+        const ampm = h24 >= 12 ? 'PM' : 'AM';
+        let h12 = h24 % 12;
+        if (h12 === 0) h12 = 12;
+        hrSel.value = String(h12);
+        minSel.value = String(minVal).padStart(2, '0');
+        ampmSel.value = ampm;
+      };
+
+      const syncToOrig = () => {
+        let h24 = parseInt(hrSel.value, 10) % 12;
+        if (ampmSel.value === 'PM') h24 += 12;
+        orig.value = `${String(h24).padStart(2, '0')}:${minSel.value}`;
+        orig.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+
+      syncFromOrig();
+      syncToOrig();
+
+      [hrSel, minSel, ampmSel].forEach((sel) => sel.addEventListener('change', syncToOrig));
+
+      const form = orig.closest('form');
+      if (form) {
+        form.addEventListener('reset', () => setTimeout(() => { syncFromOrig(); syncToOrig(); }, 0));
+      }
+
+      orig.type = 'hidden';
+      orig.parentNode.insertBefore(wrap, orig);
+      wrap.appendChild(hrSel);
+      const colon = document.createElement('span');
+      colon.className = 'time12-sep';
+      colon.textContent = ':';
+      wrap.appendChild(colon);
+      wrap.appendChild(minSel);
+      wrap.appendChild(ampmSel);
+      wrap.appendChild(orig);
+    });
+  }
+
   return {
     api,
     escapeHtml,
     showToast,
     loadBranding,
     formatDate,
+    formatTime,
     policyLabel,
     openForgotPasswordModal,
     showNewEventNotice,
     checkAndShowLatestEventNotice,
+    init12HourTimePickers,
     getConfig: () => cachedConfig,
   };
 })();
@@ -416,6 +514,7 @@ window.loadBranding = window.App.loadBranding;
 
 document.addEventListener('DOMContentLoaded', () => {
   window.App.loadBranding();
+  window.App.init12HourTimePickers();
   document.querySelectorAll('[data-forgot-role]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.preventDefault();

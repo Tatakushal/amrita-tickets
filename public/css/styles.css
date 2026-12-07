@@ -1191,6 +1191,24 @@ tr:last-child td { border-bottom: none; }
   flex-shrink: 0;
 }
 
+.time12-picker {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.time12-picker select {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 6px;
+  text-align: center;
+}
+
+.time12-sep {
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
 .modal-backdrop {
   position: fixed;
   inset: 0;

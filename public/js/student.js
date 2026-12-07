@@ -1,5 +1,5 @@
 (() => {
-  const { api, escapeHtml, showToast, loadBranding, formatDate, policyLabel, showNewEventNotice, checkAndShowLatestEventNotice } = window.App;
+  const { api, escapeHtml, showToast, loadBranding, formatDate, formatTime, policyLabel, showNewEventNotice, checkAndShowLatestEventNotice } = window.App;
 
   const grid = document.getElementById('events-grid');
   const festSection = document.getElementById('fest-section');
@@ -152,7 +152,7 @@
                     <div class="fest-meta-grid">
                       <div class="fest-meta-box">
                         <span class="fest-meta-label">Date &amp; Time</span>
-                        <span class="fest-meta-val">${escapeHtml(formatDate(ev.event_date))} &middot; ${escapeHtml(ev.start_time)} – ${escapeHtml(ev.end_time)}</span>
+                        <span class="fest-meta-val">${escapeHtml(formatDate(ev.event_date))} &middot; ${escapeHtml(formatTime(ev.start_time))} – ${escapeHtml(formatTime(ev.end_time))}</span>
                       </div>
                       <div class="fest-meta-box">
                         <span class="fest-meta-label">${isCelebration ? 'Place' : 'Venue'}</span>
@@ -255,7 +255,7 @@
                 </div>
                 <h3 class="event-title">${escapeHtml(ev.title)}</h3>
                 <div class="event-meta">
-                  <span>${escapeHtml(ev.start_time)} – ${escapeHtml(ev.end_time)} &middot; ${escapeHtml(ev.venue_name)}</span>
+                  <span>${escapeHtml(formatTime(ev.start_time))} – ${escapeHtml(formatTime(ev.end_time))} &middot; ${escapeHtml(ev.venue_name)}</span>
                   <span>${isOpenEntry ? 'Open walk-in &middot; No QR pass required' : isNoSeating ? `QR Pass &middot; No Seating Plan${ev.allow_group_booking ? ` &middot; Groups up to ${ev.max_group_size}` : ''}` : `${escapeHtml(policyLabel(ev.seating_policy))}${ev.allow_group_booking ? ` &middot; Groups up to ${ev.max_group_size}` : ''}`}</span>
                 </div>
                 <div class="event-footer">
@@ -371,7 +371,7 @@
                   ${statusBadge}
                 </div>
                 <div class="muted" style="font-size:0.82rem;margin:6px 0 10px;">
-                  ${escapeHtml(formatDate(t.event_date))} &bull; ${escapeHtml(t.start_time)} &bull; ${escapeHtml(t.venue_name)}
+                  ${escapeHtml(formatDate(t.event_date))} &bull; ${escapeHtml(formatTime(t.start_time))} &bull; ${escapeHtml(t.venue_name)}
                 </div>
                 <div class="flex-gap">
                   <a href="/ticket.html?token=${encodeURIComponent(t.qr_token)}" class="btn btn-primary btn-sm">Open Live Ticket</a>

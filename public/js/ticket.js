@@ -1,5 +1,5 @@
 (() => {
-  const { api, escapeHtml, showToast, loadBranding, formatDate } = window.App;
+  const { api, escapeHtml, showToast, loadBranding, formatDate, formatTime } = window.App;
 
   const params = new URLSearchParams(window.location.search);
   const token = params.get('token');
@@ -77,7 +77,7 @@
       <h2 style="margin:0 0 6px;">${escapeHtml(ticket.event_title)}</h2>
       <div class="muted" style="font-size:0.88rem;margin-bottom:16px;">
         ${escapeHtml(ticket.club_name)}<br />
-        📅 ${escapeHtml(formatDate(ticket.event_date))} &bull; ${escapeHtml(ticket.start_time)}–${escapeHtml(ticket.end_time)}<br />
+        📅 ${escapeHtml(formatDate(ticket.event_date))} &bull; ${escapeHtml(formatTime(ticket.start_time))}–${escapeHtml(formatTime(ticket.end_time))}<br />
         📍 ${escapeHtml(ticket.venue_name)} (${escapeHtml(ticket.venue_location)})
       </div>
 
