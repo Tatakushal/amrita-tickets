@@ -313,7 +313,7 @@ router.post('/club/register', upload.single('logo_file'), async (req, res) => {
 
   const finalLogo = req.file ? await persistUploadedFile(req.file) : sanitizeSafeUrl(logo_url);
   const primaryAdvisor = advisorList[0];
-  const hash = bcrypt.hashSync(password, 10);
+  const hash = bcrypt.hashSync(password, 12);
 
   let clubId;
   db.transaction((tx) => {

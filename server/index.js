@@ -16,6 +16,7 @@ const {
   generalApiLimiter,
   isAllowedOrigin,
   csrfOriginGuard,
+  sanitizeInputs,
 } = require('./middleware/security');
 
 const publicRoutes = require('./routes/public');
@@ -107,6 +108,7 @@ async function createApp() {
       next();
     });
     app.use('/api', generalApiLimiter);
+    app.use('/api', sanitizeInputs);
     app.use('/api', csrfOriginGuard);
     app.use('/api/auth/login', authRateLimiter);
     app.use('/api/auth/club/register', authRateLimiter);
@@ -186,7 +188,7 @@ async function createApp() {
       res.setHeader('Content-Security-Policy', 'sandbox');
       next();
     });
-    app.use('/uploads', express.static(UPLOAD_ROOT));
+    app.use('/uploads', express.static(UPLOAD_ROOT, { dotfiles: 'deny', index: false }));
     // Fallback: stream persisted uploads from private Vercel Blob if not in local /tmp
     app.get('/uploads/:filename', async (req, res) => {
       if (!db.isBlobSyncEnabled()) return res.status(404).end();
@@ -208,7 +210,7 @@ async function createApp() {
         res.status(404).end();
       }
     });
-    app.use(express.static(path.resolve(process.cwd(), 'public')));
+    app.use(express.static(path.resolve(process.cwd(), 'public'), { dotfiles: 'deny' }));
 
     app.use('/api/public', publicRoutes);
     app.use('/api/auth', authRoutes);
@@ -225,7 +227,11 @@ async function createApp() {
 
     app.use((err, _req, res, _next) => {
       const status = err.statusCode || (err.message?.includes('Only safe raster images') ? 400 : 500);
-      console.error('[Server Error]', err);
+      if (config.isProduction) {
+        console.error('[Server Error]', status, err.message || 'Unknown error');
+      } else {
+        console.error('[Server Error]', err);
+      }
       const safeMsg =
         status >= 500 && config.isProduction
           ? 'Internal server error. Please try again.'
@@ -242,7 +248,10 @@ async function startServer() {
   const app = await createApp();
   const server = http.createServer(app);
   const io = new Server(server, {
-    cors: { origin: true, credentials: true },
+    cors: {
+      origin: (origin, cb) => (isAllowedOrigin(origin) ? cb(null, true) : cb(new Error('Origin not allowed by CORS'))),
+      credentials: true,
+    },
   });
 
   app.set('io', io);

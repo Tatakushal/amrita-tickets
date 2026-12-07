@@ -212,6 +212,39 @@ function canonicalRollKey(raw) {
   return normalizeRollNumber(raw).replace(/[^A-Z0-9]/g, '');
 }
 
+/**
+ * Global form/API input sanitizer middleware.
+ * Recursively strips null bytes (\0) and unsafe ASCII control characters from req.body and req.query
+ * while preserving newlines/tabs for descriptions and CSV imports.
+ */
+function cleanValue(val, depth = 0) {
+  if (depth > 8) return val;
+  if (typeof val === 'string') {
+    // Strip NUL and C0 control chars except \t (0x09), \n (0x0A), \r (0x0D)
+    return val.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+  }
+  if (Array.isArray(val)) {
+    return val.map((item) => cleanValue(item, depth + 1));
+  }
+  if (val && typeof val === 'object') {
+    for (const key of Object.keys(val)) {
+      // Block prototype pollution keys
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        delete val[key];
+        continue;
+      }
+      val[key] = cleanValue(val[key], depth + 1);
+    }
+  }
+  return val;
+}
+
+function sanitizeInputs(req, _res, next) {
+  if (req.body && typeof req.body === 'object') cleanValue(req.body);
+  if (req.query && typeof req.query === 'object') cleanValue(req.query);
+  next();
+}
+
 module.exports = {
   authRateLimiter,
   publicActionLimiter,
@@ -223,4 +256,5 @@ module.exports = {
   sanitizeSafeUrl,
   normalizeRollNumber,
   canonicalRollKey,
+  sanitizeInputs,
 };

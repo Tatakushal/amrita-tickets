@@ -21,6 +21,8 @@ function resolveJwtSecret() {
       console.warn('[SECURITY] JWT_SECRET env var not set; using derived production secret. Set JWT_SECRET in your deployment env vars.');
       return crypto.createHash('sha256').update(`amrita-tickets-jwt:${seed}`).digest('hex');
     }
+    console.warn('[SECURITY] JWT_SECRET not set in production! Generating ephemeral random secret (sessions will reset on restart).');
+    return crypto.randomBytes(32).toString('hex');
   }
   return 'dev-amrita-tickets-secret-change-in-prod';
 }
