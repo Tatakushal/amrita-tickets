@@ -754,7 +754,6 @@
   });
 
   (async () => {
-    await loadBranding();
-    await checkSession();
+    await Promise.all([loadBranding(), checkSession()]);
   })();
 })();
