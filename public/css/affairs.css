@@ -95,15 +95,15 @@ body.sa-body code {
 .cc-header-top {
   max-width: 1360px;
   margin: 0 auto;
-  padding: 11px 28px;
+  padding: 10px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: nowrap;
+  gap: 14px;
+  flex-wrap: wrap;
 }
 
-.cc-brand { display: flex; align-items: center; gap: 11px; color: inherit; min-width: 0; }
+.cc-brand { display: flex; align-items: center; gap: 11px; color: inherit; flex-shrink: 0; }
 
 .cc-brand-badge {
   width: 38px;
@@ -124,7 +124,7 @@ body.sa-body code {
 .cc-brand-sub { font-size: 0.74rem; color: var(--ed-muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
 .cc-brand-sub strong { color: var(--ed-rose); }
 
-.cc-header-actions { display: flex; align-items: center; gap: 7px; flex-wrap: nowrap; flex-shrink: 0; }
+.cc-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 
 .cc-header-actions select {
   width: auto !important;

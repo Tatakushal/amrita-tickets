@@ -56,7 +56,7 @@
   <div id="admin-app-view" class="sa-layout hidden">
     <header class="cc-header no-print">
       <div class="cc-header-top">
-        <div class="flex-gap" style="flex-wrap:nowrap;min-width:0;">
+        <div class="flex-gap" style="flex-wrap:nowrap;flex-shrink:0;">
           <a href="/" class="cc-brand" style="text-decoration:none;">
             <div class="cc-brand-badge" data-brand-mark>A</div>
             <div>
@@ -64,13 +64,13 @@
               <div class="cc-brand-sub"><span id="sa-breadcrumb-root">Council Head</span> &middot; <strong id="sa-breadcrumb-cur">Command Center</strong></div>
             </div>
           </a>
-          <span id="affairs-user-badge"></span>
+          <span id="affairs-user-badge" class="hidden"></span>
         </div>
 
         <div class="cc-header-actions">
-          <a href="/" class="cc-portal-link">Events Portal</a>
+          <a href="/" class="cc-portal-link">Events</a>
           <a href="/campus.html" class="cc-portal-link">Campus Hub</a>
-          <a href="/club.html" class="cc-portal-link">Club Portal</a>
+          <a href="/club.html" class="cc-portal-link">Clubs</a>
           <a href="/scanner.html" class="cc-portal-link">Scanner</a>
           <select id="global-ay-select" aria-label="Active Academic Year">
             <option value="all">All Years (2022–Present)</option>
@@ -80,7 +80,7 @@
             <option value="2023-2024">AY 2023–2024</option>
             <option value="2022-2023">AY 2022–2023</option>
           </select>
-          <button type="button" id="btn-top-add-ach" class="sa-btn sa-btn-primary editor-only">+ Add Achievement</button>
+          <button type="button" id="btn-top-add-ach" class="sa-btn sa-btn-primary sa-btn-sm editor-only">+ Achievement</button>
           <a href="/api/admin/backup/sqlite" class="sa-btn sa-btn-sm" title="Download full SQLite database backup">Backup DB</a>
           <button type="button" id="btn-open-hw-lock" class="sa-btn sa-btn-sm" title="Manage trusted Super Admin hardware devices">Hardware</button>
           <button type="button" id="btn-open-change-pw" class="sa-btn sa-btn-sm">Password</button>
