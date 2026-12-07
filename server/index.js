@@ -40,10 +40,25 @@ async function createApp() {
     app.disable('x-powered-by');
     app.set('trust proxy', 1); // Required for HTTPS reverse proxies (Render, Railway, Vercel)
 
+    // Enforce HTTP -> HTTPS redirect in production (behind Railway/proxy)
+    app.use((req, res, next) => {
+      if (config.isProduction) {
+        const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+        const host = String(req.headers.host || '').toLowerCase();
+        if (proto === 'http' && host && !host.startsWith('localhost') && !host.startsWith('127.0.0.1')) {
+          return res.redirect(301, `https://${req.headers.host}${req.originalUrl}`);
+        }
+      }
+      next();
+    });
+
     app.use(
       helmet({
         crossOriginEmbedderPolicy: false,
         referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+        hsts: config.isProduction
+          ? { maxAge: 31536000, includeSubDomains: true, preload: true }
+          : false,
         contentSecurityPolicy: {
           directives: {
             defaultSrc: ["'self'"],
@@ -56,6 +71,7 @@ async function createApp() {
             objectSrc: ["'none'"],
             baseUri: ["'self'"],
             formAction: ["'self'"],
+            ...(config.isProduction ? { upgradeInsecureRequests: [] } : {}),
           },
         },
       })
