@@ -63,11 +63,11 @@ async function createApp() {
         contentSecurityPolicy: {
           directives: {
             defaultSrc: ["'self'"],
-            scriptSrc: ["'self'", "'unsafe-inline'", 'https://unpkg.com'],
+            scriptSrc: ["'self'", "'unsafe-inline'", 'https://unpkg.com', 'https://www.googletagmanager.com', 'https://www.google-analytics.com'],
             styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
             fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
             imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
-            connectSrc: ["'self'", 'ws:', 'wss:'],
+            connectSrc: ["'self'", 'ws:', 'wss:', 'https://www.google-analytics.com', 'https://region1.google-analytics.com', 'https://www.googletagmanager.com'],
             frameAncestors: ["'self'"],
             objectSrc: ["'none'"],
             baseUri: ["'self'"],
@@ -223,6 +223,76 @@ async function createApp() {
 
     app.get('/api/health', (_req, res) => {
       res.json({ ok: true, status: 'running', timestamp: new Date().toISOString() });
+    });
+
+    // Dynamic robots.txt for search engines (blocks private portals & API, points to sitemap.xml)
+    app.get('/robots.txt', (req, res) => {
+      const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+      const base = config.isProduction && process.env.APP_URL
+        ? process.env.APP_URL.replace(/\/+$/, '')
+        : `${proto}://${req.get('host')}`;
+      res.type('text/plain').send(
+        [
+          'User-agent: *',
+          'Allow: /',
+          'Allow: /campus.html',
+          'Allow: /event.html',
+          'Allow: /images/',
+          'Disallow: /admin.html',
+          'Disallow: /club.html',
+          'Disallow: /council.html',
+          'Disallow: /scanner.html',
+          'Disallow: /affairs.html',
+          'Disallow: /ticket.html',
+          'Disallow: /api/',
+          '',
+          `Sitemap: ${base}/sitemap.xml`,
+          '',
+        ].join('\n')
+      );
+    });
+
+    // Dynamic sitemap.xml for Google Search Console (includes static public pages + all live published events)
+    app.get('/sitemap.xml', (req, res) => {
+      const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+      const base = config.isProduction && process.env.APP_URL
+        ? process.env.APP_URL.replace(/\/+$/, '')
+        : `${proto}://${req.get('host')}`;
+      const today = new Date().toISOString().slice(0, 10);
+      const publishedEvents = db.all(
+        `SELECT id, updated_at, event_date FROM events WHERE status = 'published' ORDER BY event_date DESC LIMIT 500`
+      );
+      const urls = [
+        { loc: `${base}/`, lastmod: today, changefreq: 'daily', priority: '1.0' },
+        { loc: `${base}/campus.html`, lastmod: today, changefreq: 'daily', priority: '0.9' },
+        { loc: `${base}/staff.html`, lastmod: today, changefreq: 'monthly', priority: '0.4' },
+        ...publishedEvents.map((ev) => ({
+          loc: `${base}/event.html?id=${ev.id}`,
+          lastmod: String(ev.updated_at || ev.event_date || today).slice(0, 10),
+          changefreq: 'daily',
+          priority: '0.8',
+        })),
+      ];
+      const xml =
+        `<?xml version="1.0" encoding="UTF-8"?>\n` +
+        `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+        urls
+          .map(
+            (u) =>
+              `  <url>\n    <loc>${u.loc}</loc>\n    <lastmod>${u.lastmod}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
+          )
+          .join('\n') +
+        `\n</urlset>\n`;
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      res.send(xml);
+    });
+
+    // Custom 404 handler (JSON for unknown API routes, branded 404.html for unknown pages)
+    app.use('/api', (_req, res) => {
+      res.status(404).json({ error: 'API endpoint not found.' });
+    });
+    app.use((_req, res) => {
+      res.status(404).sendFile(path.resolve(process.cwd(), 'public', '404.html'));
     });
 
     app.use((err, _req, res, _next) => {

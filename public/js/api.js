@@ -217,9 +217,26 @@ window.App = (() => {
       });
       if (cachedConfig.college_logo_url) {
         document.querySelectorAll('[data-brand-mark]').forEach((el) => {
-          el.innerHTML = `<img src="${escapeHtml(cachedConfig.college_logo_url)}" alt="Logo" />`;
+          el.innerHTML = `<img src="${escapeHtml(cachedConfig.college_logo_url)}" alt="${escapeHtml(cachedConfig.college_name || 'Amrita Vishwa Vidyapeetham')} logo" />`;
         });
       }
+
+      // Automatically initialize & sync Google Analytics 4 when GA_MEASUREMENT_ID is set
+      const gaId = cachedConfig.ga_measurement_id;
+      if (gaId && /^G-[A-Z0-9]+$/i.test(gaId) && !window.__AMRITA_GA_INIT) {
+        window.__AMRITA_GA_INIT = true;
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function gtag() {
+          window.dataLayer.push(arguments);
+        };
+        window.gtag('js', new Date());
+        window.gtag('config', gaId, { anonymize_ip: true });
+        const s = document.createElement('script');
+        s.async = true;
+        s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`;
+        document.head.appendChild(s);
+      }
+
       return cachedConfig;
     } catch (_) {
       return null;

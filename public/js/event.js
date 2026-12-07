@@ -147,6 +147,9 @@
       const data = await api(`/api/public/events/${eventId}`);
       currentEvent = data.event;
       currentSeats = data.seats;
+      if (currentEvent?.title) {
+        document.title = `${currentEvent.title} — Amrita Events`;
+      }
 
       const isOpenEntry = currentEvent.requires_qr === 0;
       const isNoSeating = currentEvent.requires_seating === 0;

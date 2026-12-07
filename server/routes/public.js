@@ -21,6 +21,7 @@ router.get('/config', (_req, res) => {
     roll_number_regex: settings.roll_number_regex,
     allowed_email_domain: settings.allowed_email_domain,
     categories: config.categories,
+    ga_measurement_id: config.gaMeasurementId || '',
   });
 });
 

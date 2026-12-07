@@ -32,6 +32,7 @@ const config = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isProduction,
   appUrl: process.env.APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000'),
+  gaMeasurementId: String(process.env.GA_MEASUREMENT_ID || '').trim(),
   jwtSecret: resolveJwtSecret(),
   dbPath: isVercel
     ? '/tmp/amrita_tickets.sqlite'
