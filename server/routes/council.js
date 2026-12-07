@@ -6,7 +6,7 @@ const { upload, persistUploadedFile } = require('../middleware/upload');
 const { sendEventDecisionEmail } = require('../services/emailService');
 const { findVenueOverlap } = require('../services/seatAllocator');
 const { cloneVenueSeatsToEvent } = require('../db/seed');
-const { safeCsvCell, sanitizeSafeUrl } = require('../middleware/security');
+const { safeCsvCell, sanitizeSafeUrl, normalizeRollNumber, canonicalRollKey } = require('../middleware/security');
 
 const router = express.Router();
 
@@ -99,9 +99,21 @@ router.post('/members', requireCouncilHead, (req, res) => {
   }
 
   const cleanEmail = String(email).trim().toLowerCase();
+  const cleanRoll = normalizeRollNumber(roll_number);
+  const rollKey = canonicalRollKey(cleanRoll);
   const existing = db.get('SELECT id FROM council_members WHERE LOWER(email) = LOWER(?)', [cleanEmail]);
   if (existing) {
     return res.status(409).json({ error: `A council member with email "${cleanEmail}" already exists.` });
+  }
+  if (rollKey) {
+    const dupRoll = db.get(
+      `SELECT id FROM council_members
+       WHERE REPLACE(REPLACE(REPLACE(REPLACE(UPPER(roll_number), '.', ''), '-', ''), '_', ''), ' ', '') = ?`,
+      [rollKey]
+    );
+    if (dupRoll) {
+      return res.status(409).json({ error: `A council member with roll number "${cleanRoll}" already exists.` });
+    }
   }
 
   const hash = grantLogin ? bcrypt.hashSync(String(password), 10) : null;
@@ -111,7 +123,7 @@ router.post('/members', requireCouncilHead, (req, res) => {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       String(name).trim(),
-      String(roll_number).trim().toUpperCase(),
+      cleanRoll,
       cleanEmail,
       String(phone).trim(),
       String(position || (headFlag ? 'Student Council Head' : 'Council Member')).trim(),

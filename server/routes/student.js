@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const db = require('../db/database');
 const { generateQrToken } = require('../services/qrService');
 const { sendBookingConfirmationEmail } = require('../services/emailService');
+const { normalizeRollNumber, canonicalRollKey } = require('../middleware/security');
 
 const router = express.Router();
 
@@ -12,7 +13,7 @@ const router = express.Router();
  */
 function validateStudentEntry(entry, settings) {
   const name = String(entry.name || '').trim();
-  const roll_number = String(entry.roll_number || '').trim().toUpperCase();
+  const roll_number = normalizeRollNumber(entry.roll_number);
   const email = String(entry.email || '').trim().toLowerCase();
   const department = String(entry.department || '').trim().toUpperCase();
   const section = String(entry.section || '').trim().toUpperCase();
@@ -105,7 +106,8 @@ router.post('/book', async (req, res) => {
     if (check.error) {
       return res.status(400).json({ error: check.error });
     }
-    if (seenRolls.has(check.data.roll_number)) {
+    const rollKey = canonicalRollKey(check.data.roll_number);
+    if (seenRolls.has(rollKey)) {
       return res.status(400).json({
         error: `Duplicate roll number in group: ${check.data.roll_number}`,
       });
@@ -115,7 +117,7 @@ router.post('/book', async (req, res) => {
         error: `Duplicate email in group: ${check.data.email}`,
       });
     }
-    seenRolls.add(check.data.roll_number);
+    seenRolls.add(rollKey);
     seenEmails.add(check.data.email);
     validated.push({
       ...check.data,
@@ -161,12 +163,17 @@ router.post('/book', async (req, res) => {
 
       const results = [];
       for (const stu of validated) {
+        const stuRollKey = canonicalRollKey(stu.roll_number);
         const dup = tx.get(
           `SELECT id, roll_number, email FROM tickets
            WHERE event_id = ? AND status != 'cancelled'
-             AND (UPPER(roll_number) = UPPER(?) OR LOWER(email) = LOWER(?))
+             AND (
+               UPPER(roll_number) = UPPER(?)
+               OR REPLACE(REPLACE(REPLACE(REPLACE(UPPER(roll_number), '.', ''), '-', ''), '_', ''), ' ', '') = ?
+               OR LOWER(email) = LOWER(?)
+             )
            LIMIT 1`,
-          [eventId, stu.roll_number, stu.email]
+          [eventId, stu.roll_number, stuRollKey, stu.email]
         );
         if (dup) {
           const err = new Error(

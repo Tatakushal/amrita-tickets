@@ -195,6 +195,21 @@ function sanitizeSafeUrl(raw) {
   }
 }
 
+/**
+ * Normalizes a student roll number (removes all whitespace, uppercases).
+ */
+function normalizeRollNumber(raw) {
+  return String(raw || '').replace(/\s+/g, '').trim().toUpperCase();
+}
+
+/**
+ * Canonical alphanumeric-only key for strict duplicate roll number detection
+ * (prevents bypasses using dots vs hyphens vs spaces, e.g. AV.SC.U4CSE22001 vs AV-SC-U4CSE22001).
+ */
+function canonicalRollKey(raw) {
+  return normalizeRollNumber(raw).replace(/[^A-Z0-9]/g, '');
+}
+
 module.exports = {
   authRateLimiter,
   publicActionLimiter,
@@ -204,4 +219,6 @@ module.exports = {
   safeCsvCell,
   validateStrongPassword,
   sanitizeSafeUrl,
+  normalizeRollNumber,
+  canonicalRollKey,
 };

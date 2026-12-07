@@ -8,7 +8,7 @@ const { findVenueOverlap } = require('../services/seatAllocator');
 const { cloneVenueSeatsToEvent } = require('../db/seed');
 const { generateQrToken } = require('../services/qrService');
 const { sendBookingConfirmationEmail } = require('../services/emailService');
-const { safeCsvCell, sanitizeSafeUrl } = require('../middleware/security');
+const { safeCsvCell, sanitizeSafeUrl, normalizeRollNumber, canonicalRollKey } = require('../middleware/security');
 
 const router = express.Router();
 
@@ -143,10 +143,23 @@ router.post('/members', (req, res) => {
   }
 
   const cleanEmail = String(email).trim().toLowerCase();
+  const cleanRoll = normalizeRollNumber(roll_number);
+  const rollKey = canonicalRollKey(cleanRoll);
   const dupMember = db.get('SELECT id FROM club_members WHERE LOWER(email) = LOWER(?)', [cleanEmail]);
   const dupClub = db.get('SELECT id FROM clubs WHERE LOWER(contact_email) = LOWER(?)', [cleanEmail]);
   if (dupMember || dupClub) {
     return res.status(409).json({ error: `Email "${cleanEmail}" is already used by another club or member.` });
+  }
+  if (rollKey) {
+    const dupRoll = db.get(
+      `SELECT id FROM club_members
+       WHERE club_id = ?
+         AND REPLACE(REPLACE(REPLACE(REPLACE(UPPER(roll_number), '.', ''), '-', ''), '_', ''), ' ', '') = ?`,
+      [req.auth.id, rollKey]
+    );
+    if (dupRoll) {
+      return res.status(409).json({ error: `Roll number "${cleanRoll}" is already registered in this club.` });
+    }
   }
 
   const hash = grantLogin ? bcrypt.hashSync(String(password), 10) : null;
@@ -157,7 +170,7 @@ router.post('/members', (req, res) => {
     [
       req.auth.id,
       String(name).trim(),
-      String(roll_number).trim().toUpperCase(),
+      cleanRoll,
       cleanEmail,
       String(phone).trim(),
       String(designation || 'Member').trim(),
@@ -1005,7 +1018,8 @@ router.post('/events/:id/students/bulk', async (req, res) => {
 
     for (const item of rawList) {
       const name = String(item.name || '').trim();
-      const roll_number = String(item.roll_number || '').trim().toUpperCase();
+      const roll_number = normalizeRollNumber(item.roll_number);
+      const rollKey = canonicalRollKey(roll_number);
       const email = String(item.email || '').trim().toLowerCase();
       const section = String(item.section || '').trim().toUpperCase();
       const year = String(item.year || '').trim();
@@ -1020,18 +1034,22 @@ router.post('/events/:id/students/bulk', async (req, res) => {
         skipped.push({ row: item.line, roll_number, email, reason: 'Invalid email format' });
         continue;
       }
-      if (currentBooked >= event.capacity) {
+      if (!event.unlimited_capacity && currentBooked >= event.capacity) {
         skipped.push({ row: item.line, roll_number, email, reason: 'Event capacity reached' });
         continue;
       }
 
-      // Enforce 1 active ticket per student per event
+      // Enforce 1 active ticket per student per event (canonical roll number check blocks dot/hyphen/space tricks)
       const dup = tx.get(
         `SELECT id FROM tickets
          WHERE event_id = ? AND status != 'cancelled'
-           AND (UPPER(roll_number) = UPPER(?) OR LOWER(email) = LOWER(?))
+           AND (
+             UPPER(roll_number) = UPPER(?)
+             OR REPLACE(REPLACE(REPLACE(REPLACE(UPPER(roll_number), '.', ''), '-', ''), '_', ''), ' ', '') = ?
+             OR LOWER(email) = LOWER(?)
+           )
          LIMIT 1`,
-        [event.id, roll_number, email]
+        [event.id, roll_number, rollKey, email]
       );
       if (dup) {
         skipped.push({ row: item.line, roll_number, email, reason: 'Already registered for this event' });

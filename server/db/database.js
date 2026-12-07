@@ -73,6 +73,16 @@ function applySchemaAndMigrations() {
     );
   `);
 
+  // Database-level guard: never allow two active (non-cancelled) tickets with the same roll number or email for the same event
+  try {
+    sqlDb.exec(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_unique_active_roll
+        ON tickets(event_id, UPPER(roll_number)) WHERE status != 'cancelled';
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_unique_active_email
+        ON tickets(event_id, LOWER(email)) WHERE status != 'cancelled';
+    `);
+  } catch (_) {}
+
   const clubCols = all('PRAGMA table_info(clubs)').map((c) => c.name);
   const extraClubCols = [
     ['tagline', "TEXT DEFAULT ''"],
