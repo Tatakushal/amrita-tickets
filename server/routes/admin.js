@@ -370,6 +370,35 @@ router.patch('/clubs/:id', (req, res) => {
 });
 
 /**
+ * DELETE /api/admin/clubs/:id
+ * Permanently remove a club account along with its events, members, advisors, and scanners.
+ */
+router.delete('/clubs/:id', (req, res) => {
+  const clubId = Number(req.params.id);
+  const club = db.get('SELECT id, name FROM clubs WHERE id = ?', [clubId]);
+  if (!club) return res.status(404).json({ error: 'Club not found.' });
+
+  if (String(club.name || '').trim().toLowerCase() === 'student council') {
+    return res.status(400).json({
+      error: 'The system "Student Council" host club cannot be removed because it hosts campus Fests and Festival Celebrations.',
+    });
+  }
+
+  const eventCountRow = db.get('SELECT COUNT(*) AS c FROM events WHERE club_id = ?', [clubId]);
+  const removedEvents = Number(eventCountRow ? eventCountRow.c : 0);
+
+  db.run('DELETE FROM clubs WHERE id = ?', [clubId]);
+
+  const io = req.app.get('io');
+  if (io) io.emit('events:changed', { type: 'club_deleted', club_id: clubId });
+
+  res.json({
+    ok: true,
+    message: `Removed club "${club.name}"${removedEvents > 0 ? ` and ${removedEvents} associated event(s)` : ''}.`,
+  });
+});
+
+/**
  * GET /api/admin/events
  * Returns full event details including club info, venue info, organizers, and faculty advisors.
  */

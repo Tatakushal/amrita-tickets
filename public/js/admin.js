@@ -163,6 +163,11 @@
                       ${c.approved ? 'Revoke' : 'Approve'}
                     </button>
                     <button class="btn btn-secondary btn-sm" data-reset-club="${c.id}" data-club-name="${escapeHtml(c.name)}">Reset Pass</button>
+                    ${
+                      String(c.name || '').trim().toLowerCase() !== 'student council'
+                        ? `<button class="btn btn-danger btn-sm" data-del-club="${c.id}" data-club-name="${escapeHtml(c.name)}" data-event-count="${c.event_count || 0}">Remove</button>`
+                        : ''
+                    }
                   </div>
                 </td>
               </tr>`
@@ -212,6 +217,26 @@
           showToast(res.message, 'success');
         } catch (err) {
           showToast(err.message, 'error');
+        }
+      });
+    });
+
+    el.querySelectorAll('[data-del-club]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const clubName = btn.dataset.clubName || 'this club';
+        const evCount = Number(btn.dataset.eventCount || 0);
+        const warning = evCount > 0
+          ? `Permanently remove "${clubName}"?\n\nThis will also delete its ${evCount} event(s), tickets, members, advisors, and scanner accounts. This cannot be undone.`
+          : `Permanently remove "${clubName}"?\n\nThis will delete the club account, members, and advisors. This cannot be undone.`;
+        if (!confirm(warning)) return;
+        btn.disabled = true;
+        try {
+          const res = await api(`/api/admin/clubs/${btn.dataset.delClub}`, { method: 'DELETE' });
+          showToast(res.message || `Removed "${clubName}".`, 'success');
+          await Promise.all([loadClubs(), loadEvents(), loadAnalytics()]);
+        } catch (err) {
+          showToast(err.message || 'Failed to remove club.', 'error');
+          btn.disabled = false;
         }
       });
     });
