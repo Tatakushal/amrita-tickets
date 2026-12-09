@@ -23,6 +23,11 @@ async function getTransporter() {
         host: config.smtp.host,
         port: config.smtp.port,
         secure: config.smtp.secure,
+        pool: true,
+        maxConnections: 3,
+        maxMessages: 100,
+        rateDelta: 1000,
+        rateLimit: 3,
         connectionTimeout: 10000,
         greetingTimeout: 10000,
         auth: {
@@ -378,10 +383,40 @@ async function sendEventDecisionEmail({ to, clubName, eventTitle, eventDate, dec
   }
 }
 
+async function sendTestEmail(to) {
+  if (!config.smtp.host || !config.smtp.user || !config.smtp.pass) {
+    return {
+      ok: false,
+      configured: false,
+      error: 'SMTP is not configured yet (set SMTP_HOST, SMTP_USER, SMTP_PASS in Railway Variables).',
+    };
+  }
+  try {
+    const transporter = await getTransporter();
+    const settings = db.getSettings();
+    const collegeName = settings.college_name || 'Amrita Vishwa Vidyapeetham';
+    const info = await transporter.sendMail({
+      from: config.smtp.from,
+      to,
+      subject: `[Test Email] ${collegeName} Ticketing Platform`,
+      html: `<div style="font-family:system-ui,sans-serif;padding:20px;">
+        <h2 style="color:#a4123f;margin-top:0;">Email Delivery is Working!</h2>
+        <p>Your <strong>${collegeName}</strong> portal successfully sent this test email via <code>${config.smtp.host}:${config.smtp.port}</code>.</p>
+        <p style="font-size:12px;color:#666;">Students will automatically receive booking confirmations with their embedded QR ticket pass.</p>
+      </div>`,
+    });
+    return { ok: true, configured: true, messageId: info.messageId };
+  } catch (err) {
+    console.error('[Email] Test email failed:', err.message);
+    return { ok: false, configured: true, error: err.message };
+  }
+}
+
 module.exports = {
   sendBookingConfirmationEmail,
   sendSeatAssignedEmail,
   sendGraceMarksEmail,
   sendPasswordResetEmail,
   sendEventDecisionEmail,
+  sendTestEmail,
 };

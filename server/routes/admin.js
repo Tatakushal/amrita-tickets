@@ -4,7 +4,7 @@ const db = require('../db/database');
 const config = require('../config');
 const { requireAuth, signToken, setAuthCookie } = require('../middleware/auth');
 const { upload } = require('../middleware/upload');
-const { sendEventDecisionEmail } = require('../services/emailService');
+const { sendEventDecisionEmail, sendTestEmail } = require('../services/emailService');
 const { generateVenueSeats, parseCustomRowCounts } = require('../db/seed');
 
 const router = express.Router();
@@ -639,6 +639,22 @@ router.get('/notifications', (_req, res) => {
 router.post('/notifications/read', (_req, res) => {
   db.run('UPDATE admin_notifications SET is_read = 1 WHERE is_read = 0');
   res.json({ ok: true });
+});
+
+/**
+ * POST /api/admin/test-email
+ * Sends a live test email using the active SMTP config and returns exact success or error details.
+ */
+router.post('/test-email', async (req, res) => {
+  const to = String(req.body?.to || req.auth?.email || '').trim();
+  if (!to || !to.includes('@')) {
+    return res.status(400).json({ error: 'Please provide a valid recipient email address.' });
+  }
+  const result = await sendTestEmail(to);
+  if (!result.ok) {
+    return res.status(502).json({ error: result.error || 'Failed to send test email.', ...result });
+  }
+  res.json({ ok: true, message: `Test email sent successfully to ${to}! Check your inbox.` });
 });
 
 router.put('/settings', (req, res) => {

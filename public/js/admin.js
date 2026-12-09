@@ -687,6 +687,24 @@
     location.reload();
   });
 
+  // Super Admin Live SMTP Test Email Button
+  document.getElementById('btn-test-email')?.addEventListener('click', async () => {
+    const to = prompt('Enter an email address to send a live test email to:');
+    if (!to || !to.trim()) return;
+    const btn = document.getElementById('btn-test-email');
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+    try {
+      const res = await api('/api/admin/test-email', { method: 'POST', body: { to: to.trim() } });
+      showToast(res.message || `Test email sent to ${to.trim()}!`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Test email failed.', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Test Email';
+    }
+  });
+
   // Super Admin Password Change Modal
   const changePwModal = document.getElementById('change-pw-modal');
   document.getElementById('btn-open-change-pw')?.addEventListener('click', () => changePwModal?.classList.add('open'));
