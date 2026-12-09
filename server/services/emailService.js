@@ -154,13 +154,125 @@ function buildEmailHtml({
 </html>`;
 }
 
+function parseFromAddress(rawFrom) {
+  const s = String(rawFrom || config.smtp.from || '').trim();
+  const match = s.match(/^(.*?)<([^>]+)>$/);
+  if (match) {
+    return {
+      name: match[1].replace(/^["']|["']$/g, '').trim() || 'Amrita Events',
+      email: match[2].trim(),
+    };
+  }
+  return {
+    name: 'Amrita Events',
+    email: s.includes('@') ? s : config.smtp.user || 'noreply@amrita-events.local',
+  };
+}
+
+/**
+ * Unified email delivery helper:
+ *  1) Brevo HTTPS API (BREVO_API_KEY) — port 443, works on ALL Railway plans including Trial (300 free/day)
+ *  2) Resend HTTPS API (RESEND_API_KEY) — port 443, works on ALL Railway plans (100 free/day)
+ *  3) Nodemailer pooled SMTP (SMTP_HOST + SMTP_USER + SMTP_PASS)
+ *  4) Ethereal dev inbox fallback
+ */
+async function deliverEmail({ to, subject, html, attachments = [] }) {
+  const brevoKey = String(process.env.BREVO_API_KEY || '').trim();
+  const resendKey = String(process.env.RESEND_API_KEY || '').trim();
+  const fromObj = parseFromAddress(process.env.EMAIL_FROM || config.smtp.from);
+
+  // 1) Brevo Transactional Email HTTPS API (port 443 — never blocked on Railway Trial)
+  if (brevoKey) {
+    let finalHtml = html;
+    const brevoAttachments = [];
+    for (const att of attachments) {
+      if (att.content && att.filename) {
+        const b64 = Buffer.isBuffer(att.content) ? att.content.toString('base64') : String(att.content);
+        if (att.cid) {
+          finalHtml = finalHtml.replace(`cid:${att.cid}`, `data:image/png;base64,${b64}`);
+        }
+        brevoAttachments.push({ name: att.filename, content: b64 });
+      }
+    }
+    const payload = {
+      sender: fromObj,
+      to: [{ email: to }],
+      subject,
+      htmlContent: finalHtml,
+    };
+    if (brevoAttachments.length) payload.attachment = brevoAttachments;
+
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': brevoKey,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(`Brevo API error (${res.status}): ${data.message || JSON.stringify(data)}`);
+    }
+    return { ok: true, provider: 'brevo', messageId: data.messageId || null, previewUrl: null };
+  }
+
+  // 2) Resend HTTPS API (port 443 — never blocked on Railway Trial)
+  if (resendKey) {
+    let finalHtml = html;
+    const resendAttachments = [];
+    for (const att of attachments) {
+      if (att.content && att.filename) {
+        const b64 = Buffer.isBuffer(att.content) ? att.content.toString('base64') : String(att.content);
+        if (att.cid) {
+          finalHtml = finalHtml.replace(`cid:${att.cid}`, `data:image/png;base64,${b64}`);
+        }
+        resendAttachments.push({ filename: att.filename, content: b64 });
+      }
+    }
+    const payload = {
+      from: `${fromObj.name} <${fromObj.email}>`,
+      to: [to],
+      subject,
+      html: finalHtml,
+    };
+    if (resendAttachments.length) payload.attachments = resendAttachments;
+
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(`Resend API error (${res.status}): ${data.message || JSON.stringify(data)}`);
+    }
+    return { ok: true, provider: 'resend', messageId: data.id || null, previewUrl: null };
+  }
+
+  // 3) Nodemailer SMTP / Ethereal fallback
+  const transporter = await getTransporter();
+  const info = await transporter.sendMail({
+    from: config.smtp.from,
+    to,
+    subject,
+    html,
+    attachments,
+  });
+  const previewUrl = nodemailer.getTestMessageUrl(info) || null;
+  return { ok: true, provider: config.smtp.host ? 'smtp' : 'ethereal', messageId: info.messageId || null, previewUrl };
+}
+
 /**
  * Sends booking confirmation email with embedded QR code (no seat assigned yet in default mode).
  */
 async function sendBookingConfirmationEmail({ student, event, venue, ticket }) {
   try {
     const settings = db.getSettings();
-    const transporter = await getTransporter();
     const qrBuffer = await generateQrBuffer(ticket.qr_token);
     const ticketUrl = `${config.appUrl}/ticket.html?token=${encodeURIComponent(ticket.qr_token)}`;
 
@@ -198,8 +310,7 @@ async function sendBookingConfirmationEmail({ student, event, venue, ticket }) {
         'Present this QR code at the venue entrance. Keep your live ticket page open to see your seat appear in real time upon check-in.',
     });
 
-    const info = await transporter.sendMail({
-      from: config.smtp.from,
+    const res = await deliverEmail({
       to: student.email,
       subject: `[Ticket Confirmed] ${event.title} – ${settings.college_short_name}`,
       html,
@@ -212,11 +323,10 @@ async function sendBookingConfirmationEmail({ student, event, venue, ticket }) {
       ],
     });
 
-    const previewUrl = nodemailer.getTestMessageUrl(info);
-    if (previewUrl) {
-      console.log(`[Email] Booking confirmation preview for ${student.email}: ${previewUrl}`);
+    if (res.previewUrl) {
+      console.log(`[Email] Booking confirmation preview for ${student.email}: ${res.previewUrl}`);
     }
-    return { ok: true, previewUrl: previewUrl || null };
+    return { ok: true, previewUrl: res.previewUrl };
   } catch (err) {
     console.error('[Email] Failed to send booking email:', err.message);
     return { ok: false, error: err.message };
@@ -229,7 +339,6 @@ async function sendBookingConfirmationEmail({ student, event, venue, ticket }) {
 async function sendSeatAssignedEmail({ student, event, venue, ticket, seat }) {
   try {
     const settings = db.getSettings();
-    const transporter = await getTransporter();
     const ticketUrl = `${config.appUrl}/ticket.html?token=${encodeURIComponent(ticket.qr_token)}`;
 
     const seatHighlightHtml = `
@@ -258,18 +367,16 @@ async function sendSeatAssignedEmail({ student, event, venue, ticket, seat }) {
         'Please proceed to your assigned seat. Keep your ticket handy in case a post-break re-check window is enabled.',
     });
 
-    const info = await transporter.sendMail({
-      from: config.smtp.from,
+    const res = await deliverEmail({
       to: student.email,
       subject: `[Seat ${seat.label}] Checked In – ${event.title}`,
       html,
     });
 
-    const previewUrl = nodemailer.getTestMessageUrl(info);
-    if (previewUrl) {
-      console.log(`[Email] Seat assigned preview for ${student.email}: ${previewUrl}`);
+    if (res.previewUrl) {
+      console.log(`[Email] Seat assigned preview for ${student.email}: ${res.previewUrl}`);
     }
-    return { ok: true, previewUrl: previewUrl || null };
+    return { ok: true, previewUrl: res.previewUrl };
   } catch (err) {
     console.error('[Email] Failed to send seat email:', err.message);
     return { ok: false, error: err.message };
@@ -282,7 +389,6 @@ async function sendSeatAssignedEmail({ student, event, venue, ticket, seat }) {
 async function sendGraceMarksEmail({ to, studentName, rollNumber, semesterLabel, marks, reason, awardedBy }) {
   if (!to) return { ok: false, skipped: true };
   try {
-    const transporter = await getTransporter();
     const settings = db.getSettings();
     const collegeName = settings.college_name || 'Amrita Vishwa Vidyapeetham (Amaravati)';
     const html = `
@@ -297,15 +403,13 @@ async function sendGraceMarksEmail({ to, studentName, rollNumber, semesterLabel,
         </div>
         <p style="font-size:12px;color:#6f6669;margin:0;">You can also view all your grace marks updates anytime on the Campus Hub using your roll number.</p>
       </div>`;
-    const info = await transporter.sendMail({
-      from: config.smtp.from,
+    const res = await deliverEmail({
       to,
       subject: `[Grace Marks +${marks}] ${semesterLabel} – ${collegeName}`,
       html,
     });
-    const previewUrl = nodemailer.getTestMessageUrl(info);
-    if (previewUrl) console.log(`[Email] Grace marks preview for ${to}: ${previewUrl}`);
-    return { ok: true, previewUrl: previewUrl || null };
+    if (res.previewUrl) console.log(`[Email] Grace marks preview for ${to}: ${res.previewUrl}`);
+    return { ok: true, previewUrl: res.previewUrl };
   } catch (err) {
     console.error('[Email] Failed to send grace marks email:', err.message);
     return { ok: false, error: err.message };
@@ -318,7 +422,6 @@ async function sendGraceMarksEmail({ to, studentName, rollNumber, semesterLabel,
 async function sendPasswordResetEmail({ to, name, code }) {
   if (!to) return { ok: false, skipped: true };
   try {
-    const transporter = await getTransporter();
     const settings = db.getSettings();
     const collegeName = settings.college_name || 'Amrita Vishwa Vidyapeetham (Amaravati)';
     const html = `
@@ -332,15 +435,13 @@ async function sendPasswordResetEmail({ to, name, code }) {
         </div>
         <p style="font-size:12px;color:#665f58;margin:0;">If you did not request a password reset, you can safely ignore this email.</p>
       </div>`;
-    const info = await transporter.sendMail({
-      from: config.smtp.from,
+    const res = await deliverEmail({
       to,
       subject: `[Password Reset Code] ${collegeName}`,
       html,
     });
-    const previewUrl = nodemailer.getTestMessageUrl(info);
-    if (previewUrl) console.log(`[Email] Password reset preview for ${to}: ${previewUrl}`);
-    return { ok: true, previewUrl: previewUrl || null };
+    if (res.previewUrl) console.log(`[Email] Password reset preview for ${to}: ${res.previewUrl}`);
+    return { ok: true, previewUrl: res.previewUrl };
   } catch (err) {
     console.error('[Email] Failed to send password reset email:', err.message);
     return { ok: false, error: err.message };
@@ -353,7 +454,6 @@ async function sendPasswordResetEmail({ to, name, code }) {
 async function sendEventDecisionEmail({ to, clubName, eventTitle, eventDate, decision, reviewer, note }) {
   if (!to) return { ok: false, skipped: true };
   try {
-    const transporter = await getTransporter();
     const settings = db.getSettings();
     const collegeName = settings.college_name || 'Amrita Vishwa Vidyapeetham (Amaravati)';
     const isApproved = decision === 'approved';
@@ -368,15 +468,13 @@ async function sendEventDecisionEmail({ to, clubName, eventTitle, eventDate, dec
         ${note ? `<div style="background:#faf5ec;border-left:4px solid ${accent};padding:12px 14px;border-radius:6px;margin-bottom:12px;"><strong>${isApproved ? 'Note' : 'Reason'}:</strong> ${note}</div>` : ''}
         <p style="font-size:12px;color:#665f58;margin:0;">Open your Club Portal to view details and notifications.</p>
       </div>`;
-    const info = await transporter.sendMail({
-      from: config.smtp.from,
+    const res = await deliverEmail({
       to,
       subject: `[${isApproved ? 'Approved' : 'Not Approved'}] ${eventTitle} – ${collegeName}`,
       html,
     });
-    const previewUrl = nodemailer.getTestMessageUrl(info);
-    if (previewUrl) console.log(`[Email] Event decision preview for ${to}: ${previewUrl}`);
-    return { ok: true, previewUrl: previewUrl || null };
+    if (res.previewUrl) console.log(`[Email] Event decision preview for ${to}: ${res.previewUrl}`);
+    return { ok: true, previewUrl: res.previewUrl };
   } catch (err) {
     console.error('[Email] Failed to send event decision email:', err.message);
     return { ok: false, error: err.message };
@@ -384,28 +482,30 @@ async function sendEventDecisionEmail({ to, clubName, eventTitle, eventDate, dec
 }
 
 async function sendTestEmail(to) {
-  if (!config.smtp.host || !config.smtp.user || !config.smtp.pass) {
+  const hasBrevo = Boolean(String(process.env.BREVO_API_KEY || '').trim());
+  const hasResend = Boolean(String(process.env.RESEND_API_KEY || '').trim());
+  const hasSmtp = Boolean(config.smtp.host && config.smtp.user && config.smtp.pass);
+  if (!hasBrevo && !hasResend && !hasSmtp) {
     return {
       ok: false,
       configured: false,
-      error: 'SMTP is not configured yet (set SMTP_HOST, SMTP_USER, SMTP_PASS in Railway Variables).',
+      error: 'No email provider configured (set BREVO_API_KEY, RESEND_API_KEY, or SMTP_* in Railway Variables).',
     };
   }
   try {
-    const transporter = await getTransporter();
     const settings = db.getSettings();
     const collegeName = settings.college_name || 'Amrita Vishwa Vidyapeetham';
-    const info = await transporter.sendMail({
-      from: config.smtp.from,
+    const via = hasBrevo ? 'Brevo HTTPS API' : hasResend ? 'Resend HTTPS API' : `${config.smtp.host}:${config.smtp.port}`;
+    const res = await deliverEmail({
       to,
       subject: `[Test Email] ${collegeName} Ticketing Platform`,
       html: `<div style="font-family:system-ui,sans-serif;padding:20px;">
         <h2 style="color:#a4123f;margin-top:0;">Email Delivery is Working!</h2>
-        <p>Your <strong>${collegeName}</strong> portal successfully sent this test email via <code>${config.smtp.host}:${config.smtp.port}</code>.</p>
+        <p>Your <strong>${collegeName}</strong> portal successfully sent this test email via <code>${via}</code>.</p>
         <p style="font-size:12px;color:#666;">Students will automatically receive booking confirmations with their embedded QR ticket pass.</p>
       </div>`,
     });
-    return { ok: true, configured: true, messageId: info.messageId };
+    return { ok: true, configured: true, provider: res.provider, messageId: res.messageId };
   } catch (err) {
     console.error('[Email] Test email failed:', err.message);
     return { ok: false, configured: true, error: err.message };
