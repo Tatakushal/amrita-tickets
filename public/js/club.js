@@ -622,6 +622,13 @@
           : `${filtered.length} of ${activeEventTickets.length}`;
     }
 
+    const cancelledCount = activeEventTickets.filter((t) => t.status === 'cancelled').length;
+    const clearBtn = document.getElementById('btn-clear-cancelled-tickets');
+    if (clearBtn) {
+      clearBtn.classList.toggle('hidden', cancelledCount === 0);
+      clearBtn.textContent = `Clear Cancelled (${cancelledCount})`;
+    }
+
     attTable.innerHTML = filtered.length
       ? `<table>
           <thead>
@@ -639,6 +646,7 @@
               <th>Status</th>
               <th>Booked At</th>
               <th>Checked In</th>
+              <th>Action</th>
             </tr>
           </thead>
           <tbody>
@@ -659,13 +667,49 @@
                   <td><span class="pill ${t.status === 'checked_in' ? 'pill-success' : t.status === 'cancelled' ? 'pill-danger' : 'pill-warning'}">${escapeHtml(t.status)}</span></td>
                   <td style="font-size:0.78rem;">${escapeHtml(t.booked_at || '—')}</td>
                   <td style="font-size:0.78rem;">${escapeHtml(t.checked_in_at || '—')}</td>
+                  <td>${
+                    t.status === 'cancelled'
+                      ? `<button type="button" class="btn btn-danger btn-sm" data-del-cancelled-ticket="${t.id}">Remove</button>`
+                      : '<span class="muted">—</span>'
+                  }</td>
                 </tr>`
               )
               .join('')}
           </tbody>
         </table>`
       : `<div style="padding:18px;" class="muted">${activeEventTickets.length ? 'No students match your search/filter.' : 'No bookings yet for this event.'}</div>`;
+
+    attTable.querySelectorAll('[data-del-cancelled-ticket]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!activeEventId) return;
+        btn.disabled = true;
+        try {
+          await api(`/api/club/events/${activeEventId}/tickets/${btn.dataset.delCancelledTicket}`, { method: 'DELETE' });
+          showToast('Cancelled ticket record removed.', 'success');
+          await loadEventDashboard(activeEventId);
+        } catch (err) {
+          showToast(err.message || 'Failed to remove record.', 'error');
+          btn.disabled = false;
+        }
+      });
+    });
   }
+
+  document.getElementById('btn-clear-cancelled-tickets')?.addEventListener('click', async () => {
+    if (!activeEventId) return;
+    if (!confirm('Remove all cancelled ticket records from this event table? Active and checked-in students will not be affected.')) return;
+    const btn = document.getElementById('btn-clear-cancelled-tickets');
+    btn.disabled = true;
+    try {
+      const res = await api(`/api/club/events/${activeEventId}/tickets/cancelled`, { method: 'DELETE' });
+      showToast(res.message || 'Cancelled records cleared.', 'success');
+      await loadEventDashboard(activeEventId);
+    } catch (err) {
+      showToast(err.message || 'Failed to clear cancelled records.', 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   document.getElementById('dash-attendee-search')?.addEventListener('input', renderAttendeesTable);
   document.getElementById('dash-attendee-sort')?.addEventListener('change', renderAttendeesTable);

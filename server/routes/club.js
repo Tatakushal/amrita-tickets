@@ -885,6 +885,49 @@ router.patch('/events/:id/seating', (req, res) => {
 });
 
 /**
+ * DELETE /api/club/events/:id/tickets/cancelled
+ * Removes all cancelled ticket rows for an event owned by this club (active/checked-in tickets untouched).
+ */
+router.delete('/events/:id/tickets/cancelled', (req, res) => {
+  const event = getOwnedEvent(req.auth.id, req.params.id);
+  if (!event) return res.status(404).json({ error: 'Event not found.' });
+
+  const countRow = db.get(
+    `SELECT COUNT(*) AS cnt FROM tickets WHERE event_id = ? AND status = 'cancelled'`,
+    [event.id]
+  );
+  const removed = countRow ? countRow.cnt : 0;
+  db.run(`DELETE FROM tickets WHERE event_id = ? AND status = 'cancelled'`, [event.id]);
+
+  res.json({
+    ok: true,
+    removed,
+    message: removed > 0 ? `Removed ${removed} cancelled ticket record(s).` : 'No cancelled tickets to remove.',
+  });
+});
+
+/**
+ * DELETE /api/club/events/:id/tickets/:ticketId
+ * Permanently removes a single cancelled ticket record from an event owned by this club.
+ */
+router.delete('/events/:id/tickets/:ticketId', (req, res) => {
+  const event = getOwnedEvent(req.auth.id, req.params.id);
+  if (!event) return res.status(404).json({ error: 'Event not found.' });
+
+  const ticket = db.get('SELECT id, status FROM tickets WHERE id = ? AND event_id = ?', [
+    Number(req.params.ticketId),
+    event.id,
+  ]);
+  if (!ticket) return res.status(404).json({ error: 'Ticket record not found.' });
+  if (ticket.status !== 'cancelled') {
+    return res.status(400).json({ error: 'Only cancelled ticket records can be removed from the table.' });
+  }
+
+  db.run('DELETE FROM tickets WHERE id = ? AND event_id = ?', [ticket.id, event.id]);
+  res.json({ ok: true, message: 'Cancelled ticket record removed.' });
+});
+
+/**
  * GET /api/club/events/:id/dashboard
  * Full live analytics, color-coded seat grid with per-seat attendee details, and ticket list.
  */
