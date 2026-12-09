@@ -490,8 +490,9 @@
     document.getElementById('dash-seating-editor')?.classList.add('hidden');
     const toggleSeatingBtn = document.getElementById('btn-toggle-dash-seating');
     if (toggleSeatingBtn) {
-      toggleSeatingBtn.textContent = 'Edit Seating Plan';
-      toggleSeatingBtn.classList.toggle('hidden', data.event.requires_seating === 0);
+      const noSeatsYet = data.event.requires_seating === 0 || activeEventSeats.length === 0;
+      toggleSeatingBtn.textContent = noSeatsYet ? 'Enable Venue Seating Plan' : 'Edit Seating Plan';
+      toggleSeatingBtn.classList.toggle('hidden', data.event.requires_qr === 0);
     }
     const editPolicySel = document.getElementById('dash-edit-policy');
     const editAllocSel = document.getElementById('dash-edit-alloc');
@@ -719,7 +720,34 @@
     });
   }
 
-  document.getElementById('btn-toggle-dash-seating')?.addEventListener('click', () => {
+  document.getElementById('btn-toggle-dash-seating')?.addEventListener('click', async () => {
+    if (!activeEventId || !activeEventData) return;
+    // If event currently has no seat map (created as QR Pass Only), clone the venue's seat grid in 1 click!
+    if (activeEventData.requires_seating === 0 || activeEventSeats.length === 0) {
+      const btn = document.getElementById('btn-toggle-dash-seating');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Loading Venue Seats...';
+      }
+      try {
+        const res = await api(`/api/club/events/${activeEventId}/seating`, {
+          method: 'PATCH',
+          body: {
+            enable_seating: true,
+            seating_policy: activeEventData.seating_policy || 'mixed',
+            allocation_mode: activeEventData.allocation_mode || 'next_available',
+          },
+        });
+        showToast(res.message || 'Venue seating plan enabled!', 'success');
+        await loadEventDashboard(activeEventId);
+      } catch (err) {
+        showToast(err.message || 'Failed to enable seating plan.', 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+      return;
+    }
+
     dashSeatingEditMode = !dashSeatingEditMode;
     document.getElementById('dash-seating-editor')?.classList.toggle('hidden', !dashSeatingEditMode);
     const btn = document.getElementById('btn-toggle-dash-seating');

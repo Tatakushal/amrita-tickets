@@ -756,11 +756,8 @@ router.patch('/events/:id', (req, res) => {
 router.patch('/events/:id/seating', (req, res) => {
   const event = getOwnedEvent(req.auth.id, req.params.id);
   if (!event) return res.status(404).json({ error: 'Event not found.' });
-  if (event.requires_seating === 0) {
-    return res.status(400).json({ error: 'This event does not use a seating plan.' });
-  }
 
-  const { seating_policy, allocation_mode, seat_overrides = {} } = req.body || {};
+  const { seating_policy, allocation_mode, seat_overrides = {}, enable_seating = false } = req.body || {};
   const nextPolicy = ['mixed', 'gender_split_lr', 'venue_zones'].includes(seating_policy)
     ? seating_policy
     : event.seating_policy;
@@ -768,19 +765,32 @@ router.patch('/events/:id/seating', (req, res) => {
     ? allocation_mode
     : event.allocation_mode;
 
+  const existingSeatCount =
+    db.get('SELECT COUNT(*) AS cnt FROM event_seats WHERE event_id = ?', [event.id])?.cnt || 0;
+  const shouldEnableSeating = Boolean(enable_seating) || event.requires_seating === 0 || existingSeatCount === 0;
+
   const overridesObj = seat_overrides && typeof seat_overrides === 'object' ? seat_overrides : {};
   let updatedSeatCount = 0;
   let skippedBookedCount = 0;
+  let clonedFromVenue = false;
 
   db.transaction((tx) => {
-    // 1. Update event policy & allocation mode
+    // 1. Update event policy, allocation mode, and enable seating if needed
     tx.run(
-      `UPDATE events SET seating_policy = ?, allocation_mode = ?, updated_at = datetime('now') WHERE id = ?`,
+      `UPDATE events
+       SET requires_seating = 1, seating_policy = ?, allocation_mode = ?, updated_at = datetime('now')
+       WHERE id = ?`,
       [nextPolicy, nextAlloc, event.id]
     );
 
-    // 2. If policy changed, refresh available seats to match new policy
-    if (nextPolicy !== event.seating_policy) {
+    // 1b. If this event had no seat map cloned yet (e.g. created as Unseated), clone the venue's master seat grid now!
+    if (shouldEnableSeating && existingSeatCount === 0) {
+      cloneVenueSeatsToEvent(tx, event.id, event.venue_id, nextPolicy);
+      clonedFromVenue = true;
+    }
+
+    // 2. If policy changed on an existing seat map, refresh available seats to match new policy
+    if (!clonedFromVenue && nextPolicy !== event.seating_policy) {
       const venue = tx.get('SELECT seats_per_row FROM venues WHERE id = ?', [event.venue_id]);
       const half = Math.ceil((venue?.seats_per_row || 12) / 2);
       if (nextPolicy === 'gender_split_lr') {
