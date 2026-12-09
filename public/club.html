@@ -555,7 +555,22 @@
 
         <!-- Attendees Table -->
         <div class="card">
-          <h3 style="margin-top:0;">Attendees &amp; Check-In Log</h3>
+          <div class="flex-between" style="margin-bottom:12px;flex-wrap:wrap;gap:10px;">
+            <div>
+              <h3 style="margin:0;">Registered Students &amp; Event Data <span id="dash-attendees-count" class="pill pill-info" style="margin-left:6px;">0</span></h3>
+              <span class="muted" style="font-size:0.82rem;">Complete student registration details in table format.</span>
+            </div>
+            <div class="flex-gap" style="flex-wrap:wrap;">
+              <input id="dash-attendee-search" type="search" placeholder="Search name, roll no, email, phone, dept..." style="width:240px;" />
+              <select id="dash-attendee-status" style="width:145px;">
+                <option value="all">All Statuses</option>
+                <option value="booked">Booked (Pending)</option>
+                <option value="checked_in">Checked In</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+              <a id="dash-table-csv-link" href="#" class="btn btn-primary btn-sm">Download CSV</a>
+            </div>
+          </div>
           <div id="dash-attendees-table" class="table-wrap"></div>
         </div>
       </div>

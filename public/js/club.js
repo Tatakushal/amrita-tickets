@@ -11,6 +11,7 @@
 
   let activeEventId = null;
   let activeEventData = null;
+  let activeEventTickets = [];
   let socket = null;
   let createVenueData = null;
   let createVenueSeats = [];
@@ -460,6 +461,8 @@
     document.getElementById('dash-event-meta').textContent = `${data.event.venue_name} • ${formatDate(data.event.event_date)} • ${data.event.start_time}–${data.event.end_time} • ${policyLabel(data.event.seating_policy)}`;
     document.getElementById('dash-scanner-link').href = `/scanner.html?event_id=${eventId}`;
     document.getElementById('dash-csv-link').href = `/api/club/events/${eventId}/export.csv`;
+    const tableCsvLink = document.getElementById('dash-table-csv-link');
+    if (tableCsvLink) tableCsvLink.href = `/api/club/events/${eventId}/export.csv`;
 
     const s = data.stats;
     document.getElementById('dash-kpis').innerHTML = `
@@ -548,32 +551,87 @@
       });
     }
 
+    activeEventTickets = data.tickets || [];
+    renderAttendeesTable();
+  }
+
+  function renderAttendeesTable() {
     const attTable = document.getElementById('dash-attendees-table');
-    attTable.innerHTML = data.tickets.length
+    const countBadge = document.getElementById('dash-attendees-count');
+    const q = (document.getElementById('dash-attendee-search')?.value || '').trim().toLowerCase();
+    const statusFilter = document.getElementById('dash-attendee-status')?.value || 'all';
+
+    const filtered = activeEventTickets.filter((t) => {
+      if (statusFilter !== 'all' && t.status !== statusFilter) return false;
+      if (!q) return true;
+      const hay = [
+        t.attendee_name,
+        t.roll_number,
+        t.email,
+        t.phone,
+        t.department,
+        t.section,
+        t.year,
+        t.seat_label,
+        t.status,
+      ]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+
+    if (countBadge) {
+      countBadge.textContent =
+        filtered.length === activeEventTickets.length
+          ? `${activeEventTickets.length} students`
+          : `${filtered.length} of ${activeEventTickets.length}`;
+    }
+
+    attTable.innerHTML = filtered.length
       ? `<table>
           <thead>
-            <tr><th>Student</th><th>Roll No</th><th>Domain / Sec / Yr</th><th>Gender</th><th>Status</th><th>Seat</th><th>Checked In</th><th>Re-Checks</th></tr>
+            <tr>
+              <th>#</th>
+              <th>Name</th>
+              <th>Roll Number</th>
+              <th>Email</th>
+              <th>Phone</th>
+              <th>Dept</th>
+              <th>Sec</th>
+              <th>Year</th>
+              <th>Gender</th>
+              <th>Seat</th>
+              <th>Status</th>
+              <th>Checked In</th>
+            </tr>
           </thead>
           <tbody>
-            ${data.tickets
+            ${filtered
               .map(
-                (t) => `
+                (t, idx) => `
                 <tr>
-                  <td><strong>${escapeHtml(t.attendee_name)}</strong><br /><span class="muted" style="font-size:0.76rem;">${escapeHtml(t.email)}</span></td>
+                  <td class="muted">${idx + 1}</td>
+                  <td><strong>${escapeHtml(t.attendee_name)}</strong></td>
                   <td><code>${escapeHtml(t.roll_number)}</code></td>
-                  <td>${escapeHtml(t.department || '-')} / ${escapeHtml(t.section || '-')} / ${escapeHtml(t.year || '-')}</td>
-                  <td>${escapeHtml(t.gender)}</td>
-                  <td><span class="pill ${t.status === 'checked_in' ? 'pill-success' : t.status === 'cancelled' ? 'pill-danger' : 'pill-warning'}">${escapeHtml(t.status)}</span></td>
+                  <td style="font-size:0.82rem;">${escapeHtml(t.email)}</td>
+                  <td style="font-size:0.82rem;">${escapeHtml(t.phone || '—')}</td>
+                  <td>${escapeHtml(t.department || '—')}</td>
+                  <td>${escapeHtml(t.section || '—')}</td>
+                  <td>${escapeHtml(t.year || '—')}</td>
+                  <td>${escapeHtml(t.gender || '—')}</td>
                   <td><strong>${escapeHtml(t.seat_label || '—')}</strong></td>
+                  <td><span class="pill ${t.status === 'checked_in' ? 'pill-success' : t.status === 'cancelled' ? 'pill-danger' : 'pill-warning'}">${escapeHtml(t.status)}</span></td>
                   <td style="font-size:0.8rem;">${escapeHtml(t.checked_in_at || '—')}</td>
-                  <td>${t.recheck_count || 0}</td>
                 </tr>`
               )
               .join('')}
           </tbody>
         </table>`
-      : '<div style="padding:18px;" class="muted">No bookings yet for this event.</div>';
+      : `<div style="padding:18px;" class="muted">${activeEventTickets.length ? 'No students match your search/filter.' : 'No bookings yet for this event.'}</div>`;
   }
+
+  document.getElementById('dash-attendee-search')?.addEventListener('input', renderAttendeesTable);
+  document.getElementById('dash-attendee-status')?.addEventListener('change', renderAttendeesTable);
 
   document.getElementById('club-login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
