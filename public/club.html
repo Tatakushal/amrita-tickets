@@ -310,15 +310,15 @@
               <input name="banner_url" type="url" placeholder="https://..." />
             </div>
             <div class="form-group">
-              <label>Ticket Pricing (Future-Ready)</label>
-              <select name="is_paid">
+              <label>Ticket Pricing</label>
+              <select id="club-is-paid" name="is_paid">
                 <option value="0">Free Event</option>
                 <option value="1">Paid Event (INR)</option>
               </select>
             </div>
-            <div class="form-group">
+            <div id="club-price-wrap" class="form-group hidden">
               <label>Price (₹)</label>
-              <input name="ticket_price" type="number" min="0" value="0" />
+              <input id="club-ticket-price" name="ticket_price" type="number" min="0" value="0" />
             </div>
           </div>
 

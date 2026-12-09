@@ -981,6 +981,21 @@
     syncGroupSize();
   }
 
+  // Hide "Price (₹)" whenever "Free Event" is selected
+  const clubIsPaid = document.getElementById('club-is-paid');
+  const clubPriceWrap = document.getElementById('club-price-wrap');
+  const clubTicketPrice = document.getElementById('club-ticket-price');
+  if (clubIsPaid && clubPriceWrap) {
+    const syncPricing = () => {
+      const isFree = clubIsPaid.value !== '1';
+      clubPriceWrap.classList.toggle('hidden', isFree);
+      if (isFree && clubTicketPrice) clubTicketPrice.value = '0';
+    };
+    clubIsPaid.addEventListener('change', syncPricing);
+    document.getElementById('create-event-form')?.addEventListener('reset', () => setTimeout(syncPricing, 0));
+    syncPricing();
+  }
+
   (async () => {
     await loadBranding();
     await checkSession();
