@@ -550,6 +550,15 @@
     }
 
     activeEventTickets = data.tickets || [];
+    const deptSel = document.getElementById('dash-attendee-dept');
+    if (deptSel) {
+      const prevDept = deptSel.value || 'all';
+      const depts = [...new Set(activeEventTickets.map((t) => (t.department || '').trim()).filter(Boolean))].sort();
+      deptSel.innerHTML = `<option value="all">All Depts</option>${depts
+        .map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`)
+        .join('')}`;
+      if (depts.includes(prevDept)) deptSel.value = prevDept;
+    }
     renderAttendeesTable();
   }
 
@@ -558,25 +567,52 @@
     const countBadge = document.getElementById('dash-attendees-count');
     const q = (document.getElementById('dash-attendee-search')?.value || '').trim().toLowerCase();
     const statusFilter = document.getElementById('dash-attendee-status')?.value || 'all';
+    const deptFilter = document.getElementById('dash-attendee-dept')?.value || 'all';
+    const sortBy = document.getElementById('dash-attendee-sort')?.value || 'booked_asc';
 
-    const filtered = activeEventTickets.filter((t) => {
-      if (statusFilter !== 'all' && t.status !== statusFilter) return false;
-      if (!q) return true;
-      const hay = [
-        t.attendee_name,
-        t.roll_number,
-        t.email,
-        t.phone,
-        t.department,
-        t.section,
-        t.year,
-        t.seat_label,
-        t.status,
-      ]
-        .join(' ')
-        .toLowerCase();
-      return hay.includes(q);
-    });
+    const filtered = activeEventTickets
+      .filter((t) => {
+        if (statusFilter !== 'all' && t.status !== statusFilter) return false;
+        if (deptFilter !== 'all' && (t.department || '').trim() !== deptFilter) return false;
+        if (!q) return true;
+        const hay = [
+          t.attendee_name,
+          t.roll_number,
+          t.email,
+          t.phone,
+          t.department,
+          t.section,
+          t.year,
+          t.seat_label,
+          t.status,
+        ]
+          .join(' ')
+          .toLowerCase();
+        return hay.includes(q);
+      })
+      .sort((a, b) => {
+        if (sortBy === 'booked_asc') {
+          return String(a.booked_at || '').localeCompare(String(b.booked_at || '')) || (a.id - b.id);
+        }
+        if (sortBy === 'booked_desc') {
+          return String(b.booked_at || '').localeCompare(String(a.booked_at || '')) || (b.id - a.id);
+        }
+        if (sortBy === 'name_asc') {
+          return String(a.attendee_name || '').localeCompare(String(b.attendee_name || ''));
+        }
+        if (sortBy === 'roll_asc') {
+          return String(a.roll_number || '').localeCompare(String(b.roll_number || ''));
+        }
+        if (sortBy === 'seat_asc') {
+          return String(a.seat_label || 'ZZZ').localeCompare(String(b.seat_label || 'ZZZ'), undefined, { numeric: true });
+        }
+        if (sortBy === 'checkin_asc') {
+          if (a.checked_in_at && !b.checked_in_at) return -1;
+          if (!a.checked_in_at && b.checked_in_at) return 1;
+          return String(a.checked_in_at || '').localeCompare(String(b.checked_in_at || ''));
+        }
+        return 0;
+      });
 
     if (countBadge) {
       countBadge.textContent =
@@ -600,6 +636,7 @@
               <th>Gender</th>
               <th>Seat</th>
               <th>Status</th>
+              <th>Booked At</th>
               <th>Checked In</th>
             </tr>
           </thead>
@@ -619,7 +656,8 @@
                   <td>${escapeHtml(t.gender || '—')}</td>
                   <td><strong>${escapeHtml(t.seat_label || '—')}</strong></td>
                   <td><span class="pill ${t.status === 'checked_in' ? 'pill-success' : t.status === 'cancelled' ? 'pill-danger' : 'pill-warning'}">${escapeHtml(t.status)}</span></td>
-                  <td style="font-size:0.8rem;">${escapeHtml(t.checked_in_at || '—')}</td>
+                  <td style="font-size:0.78rem;">${escapeHtml(t.booked_at || '—')}</td>
+                  <td style="font-size:0.78rem;">${escapeHtml(t.checked_in_at || '—')}</td>
                 </tr>`
               )
               .join('')}
@@ -629,6 +667,8 @@
   }
 
   document.getElementById('dash-attendee-search')?.addEventListener('input', renderAttendeesTable);
+  document.getElementById('dash-attendee-sort')?.addEventListener('change', renderAttendeesTable);
+  document.getElementById('dash-attendee-dept')?.addEventListener('change', renderAttendeesTable);
   document.getElementById('dash-attendee-status')?.addEventListener('change', renderAttendeesTable);
 
   function renderDashSeatMap() {

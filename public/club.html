@@ -601,8 +601,19 @@
               <span class="muted" style="font-size:0.82rem;">Complete student registration details in table format.</span>
             </div>
             <div class="flex-gap" style="flex-wrap:wrap;">
-              <input id="dash-attendee-search" type="search" placeholder="Search name, roll no, email, phone, dept..." style="width:240px;" />
-              <select id="dash-attendee-status" style="width:145px;">
+              <input id="dash-attendee-search" type="search" placeholder="Search name, roll no, email, phone, dept..." style="width:220px;" />
+              <select id="dash-attendee-sort" style="width:185px;">
+                <option value="booked_asc">First Booked (Oldest First)</option>
+                <option value="booked_desc">Latest Booked (Newest First)</option>
+                <option value="name_asc">Name (A &rarr; Z)</option>
+                <option value="roll_asc">Roll Number (A &rarr; Z)</option>
+                <option value="seat_asc">Seat Number</option>
+                <option value="checkin_asc">Checked In First</option>
+              </select>
+              <select id="dash-attendee-dept" style="width:130px;">
+                <option value="all">All Depts</option>
+              </select>
+              <select id="dash-attendee-status" style="width:140px;">
                 <option value="all">All Statuses</option>
                 <option value="booked">Booked (Pending)</option>
                 <option value="checked_in">Checked In</option>
