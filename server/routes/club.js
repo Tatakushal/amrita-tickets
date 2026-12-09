@@ -513,14 +513,20 @@ router.post('/events', upload.single('banner_file'), (req, res) => {
     ? 'All Students'
     : String(compulsory_for || '').trim() || (allowedYearsStr ? allowedYearsStr.replace(/,/g, ', ') : 'Selected Students');
 
-  // Determine active seats in venue (minus club-excluded seats) to cap event capacity when seating plan is enabled
+  // Determine active student-bookable seats in venue (excluding disabled, faculty, and VIP seats)
   const activeVenueSeats = db.all(
-    `SELECT id FROM seats WHERE venue_id = ? AND status = 'active'`,
+    `SELECT id, zone FROM seats WHERE venue_id = ? AND status = 'active'`,
     [venue.id]
   );
-  const availableCount = activeVenueSeats.filter((s) => overridesMap[s.id]?.status !== 'disabled').length;
+  const availableCount = activeVenueSeats.filter((s) => {
+    const ov = overridesMap[s.id];
+    if (ov?.status === 'disabled') return false;
+    const effectiveZone = ov?.zone || s.zone;
+    if (effectiveZone === 'faculty' || effectiveZone === 'vip') return false;
+    return true;
+  }).length;
   if (requiresSeatingFlag && availableCount < 1) {
-    return res.status(400).json({ error: 'At least 1 seat must remain active for this event.' });
+    return res.status(400).json({ error: 'At least 1 student seat must remain available for this event.' });
   }
   const finalCapacity = unlimitedFlag
     ? 0
@@ -827,9 +833,10 @@ router.patch('/events/:id/seating', (req, res) => {
       }
     }
 
-    // 4. Sync event capacity to active non-disabled seats (never below already-booked count)
+    // 4. Sync event capacity to active student-bookable seats (excluding disabled, faculty, and VIP seats; never below already-booked count)
     const activeSeats = tx.get(
-      `SELECT COUNT(*) AS cnt FROM event_seats WHERE event_id = ? AND status != 'disabled'`,
+      `SELECT COUNT(*) AS cnt FROM event_seats
+       WHERE event_id = ? AND status != 'disabled' AND zone NOT IN ('faculty', 'vip')`,
       [event.id]
     )?.cnt || 0;
     const bookedCount = tx.get(
@@ -837,7 +844,7 @@ router.patch('/events/:id/seating', (req, res) => {
       [event.id]
     )?.cnt || 0;
     const nextCapacity = Math.max(bookedCount, activeSeats);
-    if (!event.unlimited_capacity && nextCapacity > 0 && nextCapacity !== event.capacity) {
+    if (!event.unlimited_capacity && nextCapacity !== event.capacity) {
       tx.run('UPDATE events SET capacity = ? WHERE id = ?', [nextCapacity, event.id]);
     }
   });

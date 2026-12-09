@@ -145,17 +145,21 @@
           return { ...s, zone: ov?.zone || s.zone, status: 'available' };
         });
 
-        const excludedCount = Object.values(createSeatOverrides).filter((o) => o.status === 'disabled').length;
-        const activeTotal = createVenueSeats.filter((s) => s.status === 'active').length;
-        const remainingActive = Math.max(0, activeTotal - excludedCount);
+        const excludedCount = displaySeats.filter((s) => s.status === 'disabled').length;
+        const reservedCount = displaySeats.filter(
+          (s) => s.status !== 'disabled' && (s.zone === 'faculty' || s.zone === 'vip')
+        ).length;
+        const remainingActive = displaySeats.filter(
+          (s) => s.status !== 'disabled' && s.zone !== 'faculty' && s.zone !== 'vip'
+        ).length;
 
         if (countBadge) {
-          countBadge.textContent = `${excludedCount} excluded • ${remainingActive} active`;
+          countBadge.textContent = `${excludedCount} excluded • ${reservedCount} faculty/VIP • ${remainingActive} student seats`;
         }
         if (capInput) {
           capInput.max = String(Math.max(1, remainingActive));
           capInput.value = String(Math.max(1, remainingActive));
-          capInput.placeholder = `Max ${remainingActive} seats`;
+          capInput.placeholder = `Max ${remainingActive} student seats`;
         }
 
         window.SeatMap.render(container, {
