@@ -356,17 +356,36 @@ router.patch('/clubs/:id', (req, res) => {
   const club = db.get('SELECT * FROM clubs WHERE id = ?', [clubId]);
   if (!club) return res.status(404).json({ error: 'Club not found.' });
 
-  const { approved, can_publish_directly } = req.body || {};
+  const { approved, can_publish_directly, contact_email } = req.body || {};
   const nextApproved = approved !== undefined ? (approved ? 1 : 0) : club.approved;
   const nextDirect =
     can_publish_directly !== undefined ? (can_publish_directly ? 1 : 0) : club.can_publish_directly;
+  let nextEmail = club.contact_email;
 
-  db.run('UPDATE clubs SET approved = ?, can_publish_directly = ? WHERE id = ?', [
+  if (contact_email !== undefined) {
+    const cleanEmail = String(contact_email || '').trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+    const dup = db.get('SELECT id FROM clubs WHERE LOWER(contact_email) = LOWER(?) AND id != ?', [cleanEmail, clubId]);
+    if (dup) {
+      return res.status(409).json({ error: `Email "${cleanEmail}" is already assigned to another club.` });
+    }
+    nextEmail = cleanEmail;
+  }
+
+  db.run('UPDATE clubs SET approved = ?, can_publish_directly = ?, contact_email = ? WHERE id = ?', [
     nextApproved,
     nextDirect,
+    nextEmail,
     clubId,
   ]);
-  res.json({ ok: true, approved: Boolean(nextApproved), can_publish_directly: Boolean(nextDirect) });
+  res.json({
+    ok: true,
+    approved: Boolean(nextApproved),
+    can_publish_directly: Boolean(nextDirect),
+    contact_email: nextEmail,
+  });
 });
 
 /**

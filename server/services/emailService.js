@@ -15,13 +15,19 @@ async function getTransporter() {
 
   transporterPromise = (async () => {
     if (config.smtp.host && config.smtp.user && config.smtp.pass) {
+      // Google App Passwords are often pasted with spaces (e.g. "abcd efgh ijkl mnop")
+      const cleanPass = /gmail\.com$/i.test(config.smtp.host)
+        ? String(config.smtp.pass).replace(/\s+/g, '')
+        : config.smtp.pass;
       return nodemailer.createTransport({
         host: config.smtp.host,
         port: config.smtp.port,
         secure: config.smtp.secure,
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
         auth: {
           user: config.smtp.user,
-          pass: config.smtp.pass,
+          pass: cleanPass,
         },
       });
     }

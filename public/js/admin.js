@@ -162,6 +162,7 @@
                     <button class="btn ${c.approved ? 'btn-danger' : 'btn-success'} btn-sm" data-toggle-club="${c.id}" data-next="${c.approved ? 0 : 1}">
                       ${c.approved ? 'Revoke' : 'Approve'}
                     </button>
+                    <button class="btn btn-secondary btn-sm" data-edit-club-email="${c.id}" data-club-name="${escapeHtml(c.name)}" data-club-email="${escapeHtml(c.contact_email)}">Edit Email</button>
                     <button class="btn btn-secondary btn-sm" data-reset-club="${c.id}" data-club-name="${escapeHtml(c.name)}">Reset Pass</button>
                     ${
                       String(c.name || '').trim().toLowerCase() !== 'student council'
@@ -201,6 +202,23 @@
         } catch (err) {
           showToast(err.message || 'Failed to update club status.', 'error');
           btn.disabled = false;
+        }
+      });
+    });
+
+    el.querySelectorAll('[data-edit-club-email]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const nextEmail = prompt(`Update login email for ${btn.dataset.clubName}:`, btn.dataset.clubEmail || '');
+        if (!nextEmail || nextEmail.trim().toLowerCase() === (btn.dataset.clubEmail || '').trim().toLowerCase()) return;
+        try {
+          const res = await api(`/api/admin/clubs/${btn.dataset.editClubEmail}`, {
+            method: 'PATCH',
+            body: { contact_email: nextEmail.trim() },
+          });
+          showToast(`Updated email for ${btn.dataset.clubName} to ${res.contact_email}`, 'success');
+          await loadClubs();
+        } catch (err) {
+          showToast(err.message || 'Failed to update club email.', 'error');
         }
       });
     });
