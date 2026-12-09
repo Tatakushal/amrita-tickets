@@ -397,11 +397,17 @@
     // Live auto-update calendar + student notification whenever a club posts or Super Admin approves an event
     if (typeof window.io === 'function') {
       const socket = window.io();
+      let showcaseTimer = null;
       socket.on('events:changed', (payload) => {
+        if (payload?.type === 'booking') return; // Calendar showcase doesn't need reload on every individual booking
         if (payload?.type === 'published' && payload?.event) {
           showNewEventNotice(payload.event, { live: true });
         }
-        loadShowcase();
+        if (showcaseTimer) clearTimeout(showcaseTimer);
+        showcaseTimer = setTimeout(() => {
+          showcaseTimer = null;
+          loadShowcase();
+        }, 400 + Math.floor(Math.random() * 600));
       });
     }
   })();

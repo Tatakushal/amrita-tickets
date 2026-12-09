@@ -282,32 +282,43 @@ router.post('/book', async (req, res) => {
     return res.status(err.statusCode || 500).json({ error: err.message || 'Booking failed.' });
   }
 
+  // Throttle Socket.IO broadcasts during high-concurrency rushes (e.g. 700+ students booking at once)
+  // so 700 bookings never trigger 700 x 700 = 490,000 simultaneous client reloads.
   const io = req.app.get('io');
   if (io) {
-    io.to(`event:${eventId}`).emit('event:updated', { eventId, type: 'booking' });
-    io.emit('events:changed', { eventId, type: 'booking' });
-  }
-
-  const emailPreviews = [];
-  for (const item of createdTickets) {
-    const emailRes = await sendBookingConfirmationEmail({
-      student: item.student,
-      event,
-      venue: { name: event.venue_name, location: event.venue_location },
-      ticket: item.ticket,
-    });
-    if (emailRes.previewUrl) {
-      emailPreviews.push({ email: item.student.email, previewUrl: emailRes.previewUrl });
+    const now = Date.now();
+    if (!router._lastEventEmit) router._lastEventEmit = new Map();
+    const lastEv = router._lastEventEmit.get(eventId) || 0;
+    if (now - lastEv >= 1500) {
+      router._lastEventEmit.set(eventId, now);
+      io.to(`event:${eventId}`).emit('event:updated', { eventId, type: 'booking' });
+    }
+    if (!router._lastGlobalEmit || now - router._lastGlobalEmit >= 3000) {
+      router._lastGlobalEmit = now;
+      io.emit('events:changed', { eventId, type: 'booking' });
     }
   }
+
+  // Send confirmation emails asynchronously in the background so slow/throttled SMTP
+  // NEVER delays or times out instant QR ticket generation during 700-student rushes.
+  Promise.allSettled(
+    createdTickets.map((item) =>
+      sendBookingConfirmationEmail({
+        student: item.student,
+        event,
+        venue: { name: event.venue_name, location: event.venue_location },
+        ticket: item.ticket,
+      })
+    )
+  ).catch(() => {});
 
   res.status(201).json({
     message:
       createdTickets.length > 1
         ? `Group booking confirmed for ${createdTickets.length} students!`
-        : 'Ticket booked! Check your email or open your live ticket pass below.',
+        : 'Ticket booked! Your live QR pass is ready below (confirmation email sent in background).',
     tickets: createdTickets.map((c) => ({ ...c.ticket, student_name: c.student.name, roll_number: c.student.roll_number })),
-    emailPreviews,
+    emailPreviews: [],
   });
 });
 

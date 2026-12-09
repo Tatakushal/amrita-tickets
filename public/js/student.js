@@ -395,11 +395,18 @@
     // Live auto-refresh + subtle notification whenever a new event is published or approved
     if (typeof window.io === 'function') {
       const socket = window.io();
+      let reloadTimer = null;
       socket.on('events:changed', (payload) => {
         if (payload?.type === 'published' && payload?.event) {
           showNewEventNotice(payload.event, { live: true });
         }
-        loadEvents();
+        // Debounce + random jitter so 700+ simultaneous student browsers don't stampede /api/public/events
+        if (reloadTimer) clearTimeout(reloadTimer);
+        const delay = payload?.type === 'booking' ? 1500 + Math.floor(Math.random() * 2000) : 300;
+        reloadTimer = setTimeout(() => {
+          reloadTimer = null;
+          loadEvents();
+        }, delay);
       });
     }
   })();

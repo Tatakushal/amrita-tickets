@@ -1173,8 +1173,14 @@
   // Live auto-refresh calendar whenever any club posts a published event or Super Admin / Council Head approves or updates an event
   if (typeof window.io === 'function') {
     const socket = window.io();
-    socket.on('events:changed', () => {
-      if (state.user) loadShowcaseData();
+    let affairsTimer = null;
+    socket.on('events:changed', (payload) => {
+      if (payload?.type === 'booking') return;
+      if (affairsTimer) clearTimeout(affairsTimer);
+      affairsTimer = setTimeout(() => {
+        affairsTimer = null;
+        if (state.user) loadShowcaseData();
+      }, 500);
     });
   }
 })();

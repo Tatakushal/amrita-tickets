@@ -25,11 +25,18 @@ async function streamToBuffer(stream) {
   return Buffer.concat(chunks);
 }
 
+let persistTimer = null;
+let persistPendingSince = 0;
+
 /**
- * Ensures the parent directory exists and persists the in-memory SQLite
- * database atomically to disk (write temp file -> rename).
+ * Synchronously writes the in-memory SQLite database atomically to disk.
  */
-function persist() {
+function persistNow() {
+  if (persistTimer) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+  }
+  persistPendingSince = 0;
   if (!sqlDb) return;
   dirty = true;
   const dir = path.dirname(config.dbPath);
@@ -51,6 +58,46 @@ function persist() {
     }
   }
 }
+
+/**
+ * Debounced disk persistence (200ms batch window, 1s max wait) so 700+ simultaneous
+ * bookings coalesce into a handful of atomic disk writes instead of blocking the event loop.
+ */
+function persist() {
+  if (!sqlDb) return;
+  dirty = true;
+  if (isBlobSyncEnabled()) {
+    persistNow();
+    return;
+  }
+  const now = Date.now();
+  if (!persistPendingSince) persistPendingSince = now;
+  if (now - persistPendingSince >= 1000) {
+    persistNow();
+    return;
+  }
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    try {
+      persistNow();
+    } catch (err) {
+      console.error('[DB] Deferred persist failed:', err.message);
+    }
+  }, 200);
+  if (persistTimer.unref) persistTimer.unref();
+}
+
+process.on('beforeExit', () => {
+  if (persistTimer) persistNow();
+});
+process.on('SIGTERM', () => {
+  if (persistTimer) persistNow();
+  process.exit(0);
+});
+process.on('SIGINT', () => {
+  if (persistTimer) persistNow();
+  process.exit(0);
+});
 
 /**
  * Applies schema & safe incremental column migrations to the currently loaded sqlDb.

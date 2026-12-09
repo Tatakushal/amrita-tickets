@@ -79,23 +79,23 @@ const authRateLimiter = createRateLimiter({
 });
 
 /**
- * Booking & public lookup limiter: max 600 requests per IP per 5 minutes.
- * Sized for shared college campus Wi-Fi (NAT) where 200+ students register simultaneously.
+ * Booking & public lookup limiter: max 2500 requests per IP per 5 minutes.
+ * Sized for shared college campus Wi-Fi (NAT) where 700–1000+ students register simultaneously.
  */
 const publicActionLimiter = createRateLimiter({
   windowMs: 5 * 60 * 1000,
-  max: 600,
+  max: 2500,
   keyPrefix: 'pub',
   message: 'Too many booking or lookup requests from this network. Please wait a moment and try again.',
 });
 
 /**
- * General API limiter: max 2000 requests per IP per minute.
- * Sized for simultaneous campus-wide traffic (students + Super Admin + clubs + council + door scanners on shared Wi-Fi).
+ * General API limiter: max 6000 requests per IP per minute.
+ * Sized for simultaneous campus-wide traffic (700–1000+ students + Super Admin + clubs + council + door scanners on shared Wi-Fi).
  */
 const generalApiLimiter = createRateLimiter({
   windowMs: 60 * 1000,
-  max: 2000,
+  max: 6000,
   keyPrefix: 'api',
   message: 'Network rate limit exceeded. Please wait a moment and retry.',
 });
