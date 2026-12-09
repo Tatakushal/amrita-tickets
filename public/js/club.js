@@ -12,6 +12,10 @@
   let activeEventId = null;
   let activeEventData = null;
   let activeEventTickets = [];
+  let activeEventSeats = [];
+  let dashSeatingEditMode = false;
+  let dashActiveBrush = 'disabled';
+  let dashSeatOverrides = {};
   let socket = null;
   let createVenueData = null;
   let createVenueSeats = [];
@@ -480,27 +484,21 @@
     recheckBtn.textContent = data.event.recheck_mode ? 'Disable Re-Check (ACTIVE)' : 'Enable Re-Check';
     recheckBtn.className = data.event.recheck_mode ? 'btn btn-success btn-sm' : 'btn btn-secondary btn-sm';
 
-    window.SeatMap.render(document.getElementById('dash-seat-map'), {
-      seats: data.seats,
-      seatsPerRow: data.event.venue_seats_per_row,
-      layoutImage: data.event.venue_layout_image,
-      showZones: true,
-      onSeatClick: (seat) => {
-        const box = document.getElementById('seat-inspector-body');
-        if (!seat.attendee_name) {
-          box.innerHTML = `<strong>Seat ${escapeHtml(seat.label)}</strong><br />Zone: ${escapeHtml(seat.zone.toUpperCase())}<br />Status: ${escapeHtml(seat.status.toUpperCase())}<br /><span class="muted">No attendee assigned yet.</span>`;
-        } else {
-          box.innerHTML = `
-            <div style="font-size:1.1rem;font-weight:800;margin-bottom:6px;">Seat ${escapeHtml(seat.label)}</div>
-            <div><strong>Attendee:</strong> ${escapeHtml(seat.attendee_name)}</div>
-            <div><strong>Roll No:</strong> ${escapeHtml(seat.roll_number)}</div>
-            <div><strong>Domain / Sec / Year:</strong> ${escapeHtml(seat.department || '-')} / ${escapeHtml(seat.section || '-')} / ${escapeHtml(seat.year || '-')}</div>
-            <div><strong>Gender:</strong> ${escapeHtml(seat.gender)}</div>
-            <div><strong>Checked In:</strong> ${escapeHtml(seat.checked_in_at || 'Not yet')}</div>
-          `;
-        }
-      },
-    });
+    activeEventSeats = data.seats || [];
+    dashSeatOverrides = {};
+    dashSeatingEditMode = false;
+    document.getElementById('dash-seating-editor')?.classList.add('hidden');
+    const toggleSeatingBtn = document.getElementById('btn-toggle-dash-seating');
+    if (toggleSeatingBtn) {
+      toggleSeatingBtn.textContent = 'Edit Seating Plan';
+      toggleSeatingBtn.classList.toggle('hidden', data.event.requires_seating === 0);
+    }
+    const editPolicySel = document.getElementById('dash-edit-policy');
+    const editAllocSel = document.getElementById('dash-edit-alloc');
+    if (editPolicySel) editPolicySel.value = data.event.seating_policy || 'mixed';
+    if (editAllocSel) editAllocSel.value = data.event.allocation_mode || 'next_available';
+
+    renderDashSeatMap();
 
     const scannersEl = document.getElementById('event-scanners-list');
     scannersEl.innerHTML = scanners.length
@@ -632,6 +630,106 @@
 
   document.getElementById('dash-attendee-search')?.addEventListener('input', renderAttendeesTable);
   document.getElementById('dash-attendee-status')?.addEventListener('change', renderAttendeesTable);
+
+  function renderDashSeatMap() {
+    if (!activeEventData) return;
+    const displaySeats = activeEventSeats.map((s) => {
+      if (s.status === 'booked' || s.status === 'checked_in') return s;
+      const ov = dashSeatOverrides[s.id];
+      if (!ov) return s;
+      if (ov.status === 'disabled') return { ...s, status: 'disabled' };
+      return { ...s, zone: ov.zone || s.zone, status: 'available' };
+    });
+
+    window.SeatMap.render(document.getElementById('dash-seat-map'), {
+      seats: displaySeats,
+      seatsPerRow: activeEventData.venue_seats_per_row,
+      layoutImage: activeEventData.venue_layout_image,
+      showZones: true,
+      onSeatClick: (seat) => {
+        const orig = activeEventSeats.find((s) => s.id === seat.id);
+        if (dashSeatingEditMode && orig && orig.status !== 'booked' && orig.status !== 'checked_in') {
+          const cur = dashSeatOverrides[seat.id];
+          if (dashActiveBrush === 'disabled') {
+            if (cur?.status === 'disabled' || (!cur && orig.status === 'disabled')) {
+              dashSeatOverrides[seat.id] = { zone: orig.zone || 'general', status: 'available' };
+            } else {
+              dashSeatOverrides[seat.id] = { status: 'disabled' };
+            }
+          } else {
+            dashSeatOverrides[seat.id] = { zone: dashActiveBrush, status: 'available' };
+          }
+          renderDashSeatMap();
+          return;
+        }
+        const box = document.getElementById('seat-inspector-body');
+        if (!seat.attendee_name) {
+          box.innerHTML = `<strong>Seat ${escapeHtml(seat.label)}</strong><br />Zone: ${escapeHtml(seat.zone.toUpperCase())}<br />Status: ${escapeHtml(seat.status.toUpperCase())}<br /><span class="muted">No attendee assigned yet.</span>`;
+        } else {
+          box.innerHTML = `
+            <div style="font-size:1.1rem;font-weight:800;margin-bottom:6px;">Seat ${escapeHtml(seat.label)}</div>
+            <div><strong>Attendee:</strong> ${escapeHtml(seat.attendee_name)}</div>
+            <div><strong>Roll No:</strong> ${escapeHtml(seat.roll_number)}</div>
+            <div><strong>Domain / Sec / Year:</strong> ${escapeHtml(seat.department || '-')} / ${escapeHtml(seat.section || '-')} / ${escapeHtml(seat.year || '-')}</div>
+            <div><strong>Gender:</strong> ${escapeHtml(seat.gender)}</div>
+            <div><strong>Checked In:</strong> ${escapeHtml(seat.checked_in_at || 'Not yet')}</div>
+          `;
+        }
+      },
+    });
+  }
+
+  document.getElementById('btn-toggle-dash-seating')?.addEventListener('click', () => {
+    dashSeatingEditMode = !dashSeatingEditMode;
+    document.getElementById('dash-seating-editor')?.classList.toggle('hidden', !dashSeatingEditMode);
+    const btn = document.getElementById('btn-toggle-dash-seating');
+    if (btn) btn.textContent = dashSeatingEditMode ? 'Close Editor' : 'Edit Seating Plan';
+    if (!dashSeatingEditMode) {
+      dashSeatOverrides = {};
+      renderDashSeatMap();
+    }
+  });
+
+  document.getElementById('btn-cancel-dash-seating')?.addEventListener('click', () => {
+    dashSeatingEditMode = false;
+    dashSeatOverrides = {};
+    document.getElementById('dash-seating-editor')?.classList.add('hidden');
+    const btn = document.getElementById('btn-toggle-dash-seating');
+    if (btn) btn.textContent = 'Edit Seating Plan';
+    renderDashSeatMap();
+  });
+
+  document.querySelectorAll('.dash-brush-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      dashActiveBrush = btn.dataset.brush;
+      document.querySelectorAll('.dash-brush-btn').forEach((b) => {
+        b.className = 'btn btn-secondary btn-sm dash-brush-btn';
+      });
+      btn.className = `btn ${dashActiveBrush === 'disabled' ? 'btn-danger' : 'btn-primary'} btn-sm dash-brush-btn`;
+    });
+  });
+
+  document.getElementById('btn-save-dash-seating')?.addEventListener('click', async () => {
+    if (!activeEventId) return;
+    const btn = document.getElementById('btn-save-dash-seating');
+    btn.disabled = true;
+    try {
+      const res = await api(`/api/club/events/${activeEventId}/seating`, {
+        method: 'PATCH',
+        body: {
+          seating_policy: document.getElementById('dash-edit-policy')?.value,
+          allocation_mode: document.getElementById('dash-edit-alloc')?.value,
+          seat_overrides: dashSeatOverrides,
+        },
+      });
+      showToast(res.message || 'Seating plan updated & Super Admin notified!', 'success');
+      await loadEventDashboard(activeEventId);
+    } catch (err) {
+      showToast(err.message || 'Failed to update seating plan.', 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   document.getElementById('club-login-form').addEventListener('submit', async (e) => {
     e.preventDefault();

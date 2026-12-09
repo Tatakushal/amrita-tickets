@@ -120,6 +120,19 @@ function applySchemaAndMigrations() {
     );
   `);
 
+  sqlDb.exec(`
+    CREATE TABLE IF NOT EXISTS admin_notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      type TEXT NOT NULL DEFAULT 'seating_updated',
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      club_id INTEGER DEFAULT NULL,
+      event_id INTEGER DEFAULT NULL,
+      is_read INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+
   // Database-level guard: never allow two active (non-cancelled) tickets with the same roll number or email for the same event
   try {
     sqlDb.exec(`

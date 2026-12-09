@@ -620,6 +620,27 @@ router.get('/settings', (_req, res) => {
   res.json({ settings: db.getSettings() });
 });
 
+/**
+ * GET /api/admin/notifications
+ * Returns recent club update alerts (e.g. post-publish seating plan edits) for Super Admin.
+ */
+router.get('/notifications', (_req, res) => {
+  const notifications = db.all(
+    `SELECT * FROM admin_notifications ORDER BY created_at DESC, id DESC LIMIT 30`
+  );
+  const unread_count = notifications.filter((n) => !n.is_read).length;
+  res.json({ notifications, unread_count });
+});
+
+/**
+ * POST /api/admin/notifications/read
+ * Marks all Super Admin notifications as read.
+ */
+router.post('/notifications/read', (_req, res) => {
+  db.run('UPDATE admin_notifications SET is_read = 1 WHERE is_read = 0');
+  res.json({ ok: true });
+});
+
 router.put('/settings', (req, res) => {
   const allowedKeys = [
     'college_name',

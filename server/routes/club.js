@@ -748,6 +748,133 @@ router.patch('/events/:id', (req, res) => {
 });
 
 /**
+ * PATCH /api/club/events/:id/seating
+ * Allows a club to update the seating plan (policy, allocation mode, seat zones, or disabled seats)
+ * even after an event is posted/published. Already booked/checked-in seats are strictly protected.
+ * Always creates a Super Admin notification so Super Admin is alerted immediately.
+ */
+router.patch('/events/:id/seating', (req, res) => {
+  const event = getOwnedEvent(req.auth.id, req.params.id);
+  if (!event) return res.status(404).json({ error: 'Event not found.' });
+  if (event.requires_seating === 0) {
+    return res.status(400).json({ error: 'This event does not use a seating plan.' });
+  }
+
+  const { seating_policy, allocation_mode, seat_overrides = {} } = req.body || {};
+  const nextPolicy = ['mixed', 'gender_split_lr', 'venue_zones'].includes(seating_policy)
+    ? seating_policy
+    : event.seating_policy;
+  const nextAlloc = ['next_available', 'designated'].includes(allocation_mode)
+    ? allocation_mode
+    : event.allocation_mode;
+
+  const overridesObj = seat_overrides && typeof seat_overrides === 'object' ? seat_overrides : {};
+  let updatedSeatCount = 0;
+  let skippedBookedCount = 0;
+
+  db.transaction((tx) => {
+    // 1. Update event policy & allocation mode
+    tx.run(
+      `UPDATE events SET seating_policy = ?, allocation_mode = ?, updated_at = datetime('now') WHERE id = ?`,
+      [nextPolicy, nextAlloc, event.id]
+    );
+
+    // 2. If policy changed, refresh available seats to match new policy
+    if (nextPolicy !== event.seating_policy) {
+      const venue = tx.get('SELECT seats_per_row FROM venues WHERE id = ?', [event.venue_id]);
+      const half = Math.ceil((venue?.seats_per_row || 12) / 2);
+      if (nextPolicy === 'gender_split_lr') {
+        tx.run(
+          `UPDATE event_seats SET zone = CASE WHEN seat_number <= ? THEN 'male' ELSE 'female' END
+           WHERE event_id = ? AND status = 'available' AND zone NOT IN ('vip', 'faculty')`,
+          [half, event.id]
+        );
+      } else if (nextPolicy === 'mixed') {
+        tx.run(
+          `UPDATE event_seats SET zone = 'general'
+           WHERE event_id = ? AND status = 'available' AND zone NOT IN ('vip', 'faculty')`,
+          [event.id]
+        );
+      }
+    }
+
+    // 3. Apply per-seat overrides (strictly protecting booked/checked-in seats)
+    for (const [rawId, ov] of Object.entries(overridesObj)) {
+      const esId = Number(rawId);
+      if (!esId || !ov) continue;
+      const seatRow = tx.get('SELECT id, status FROM event_seats WHERE id = ? AND event_id = ?', [esId, event.id]);
+      if (!seatRow) continue;
+      if (seatRow.status === 'booked' || seatRow.status === 'checked_in') {
+        skippedBookedCount += 1;
+        continue;
+      }
+      if (ov.status === 'disabled') {
+        tx.run(`UPDATE event_seats SET status = 'disabled' WHERE id = ?`, [esId]);
+        updatedSeatCount += 1;
+      } else if (ov.zone && ['general', 'male', 'female', 'vip', 'faculty'].includes(ov.zone)) {
+        tx.run(`UPDATE event_seats SET zone = ?, status = 'available' WHERE id = ?`, [ov.zone, esId]);
+        updatedSeatCount += 1;
+      }
+    }
+
+    // 4. Sync event capacity to active non-disabled seats (never below already-booked count)
+    const activeSeats = tx.get(
+      `SELECT COUNT(*) AS cnt FROM event_seats WHERE event_id = ? AND status != 'disabled'`,
+      [event.id]
+    )?.cnt || 0;
+    const bookedCount = tx.get(
+      `SELECT COUNT(*) AS cnt FROM tickets WHERE event_id = ? AND status != 'cancelled'`,
+      [event.id]
+    )?.cnt || 0;
+    const nextCapacity = Math.max(bookedCount, activeSeats);
+    if (!event.unlimited_capacity && nextCapacity > 0 && nextCapacity !== event.capacity) {
+      tx.run('UPDATE events SET capacity = ? WHERE id = ?', [nextCapacity, event.id]);
+    }
+  });
+
+  // 5. Notify Super Admin about the seating plan update
+  const club = db.get('SELECT name FROM clubs WHERE id = ?', [req.auth.id]);
+  const clubName = club?.name || req.auth.name || 'Club';
+  const changeParts = [];
+  if (nextPolicy !== event.seating_policy) changeParts.push(`policy changed to "${nextPolicy}"`);
+  if (nextAlloc !== event.allocation_mode) changeParts.push(`allocation changed to "${nextAlloc}"`);
+  if (updatedSeatCount > 0) changeParts.push(`${updatedSeatCount} seat(s) updated`);
+  const summary = changeParts.length ? changeParts.join(', ') : 'seating layout refreshed';
+
+  const notifTitle = `Seating Plan Updated: ${event.title}`;
+  const notifMsg = `${clubName} updated the seating plan for "${event.title}" (${event.status}) — ${summary}.`;
+
+  const nRes = db.run(
+    `INSERT INTO admin_notifications (type, title, message, club_id, event_id) VALUES ('seating_updated', ?, ?, ?, ?)`,
+    [notifTitle, notifMsg, req.auth.id, event.id]
+  );
+
+  const io = req.app.get('io');
+  if (io) {
+    io.to(`event:${event.id}`).emit('event:updated', { eventId: event.id, type: 'seating_updated' });
+    io.emit('events:changed', { eventId: event.id, type: 'seating_updated' });
+    io.emit('admin:notification', {
+      id: nRes.lastInsertRowid,
+      type: 'seating_updated',
+      title: notifTitle,
+      message: notifMsg,
+      club_id: req.auth.id,
+      event_id: event.id,
+      created_at: new Date().toISOString(),
+    });
+  }
+
+  const updated = db.get('SELECT * FROM events WHERE id = ?', [event.id]);
+  res.json({
+    ok: true,
+    event: updated,
+    updated_seats: updatedSeatCount,
+    skipped_booked_seats: skippedBookedCount,
+    message: `Seating plan updated (${summary}) and Super Admin has been notified!`,
+  });
+});
+
+/**
  * GET /api/club/events/:id/dashboard
  * Full live analytics, color-coded seat grid with per-seat attendee details, and ticket list.
  */

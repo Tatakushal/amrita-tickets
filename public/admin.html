@@ -187,6 +187,18 @@
           </div>
 
           <!-- Campus Ticketing KPIs -->
+          <!-- Super Admin Live Alerts (Club Seating Plan & Event Updates) -->
+          <div id="admin-notifications-card" class="sa-card hidden" style="margin-bottom:18px;border-color:var(--sa-accent);">
+            <div class="flex-between" style="margin-bottom:10px;">
+              <div>
+                <h3 style="margin:0;">Club Updates &amp; Seating Plan Alerts <span id="admin-notif-unread" class="sa-badge sa-badge-warn" style="margin-left:6px;">0 unread</span></h3>
+                <span class="muted" style="font-size:0.82rem;">Real-time alerts whenever a club updates a posted event's seating plan.</span>
+              </div>
+              <button type="button" id="btn-admin-mark-notifs-read" class="sa-btn sa-btn-sm">Mark All Read</button>
+            </div>
+            <div id="admin-notifications-list"></div>
+          </div>
+
           <div id="admin-kpis" class="kpi-grid" style="margin-bottom:20px;"></div>
 
           <!-- 2-Col Visual Analytics -->

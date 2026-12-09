@@ -8,6 +8,8 @@
   let editingVenueId = null;
   let activeBrush = 'male';
 
+  let adminSocket = null;
+
   async function checkSession() {
     const { authenticated, user } = await api('/api/auth/me');
     if (authenticated && user?.role === 'super_admin') {
@@ -15,6 +17,15 @@
       appView.classList.remove('hidden');
       logoutBtn.classList.remove('hidden');
       await loadAllTabs();
+      if (typeof window.io === 'function' && !adminSocket) {
+        adminSocket = window.io();
+        adminSocket.on('admin:notification', (notif) => {
+          showToast(notif?.title || 'Club updated an event seating plan!', 'info');
+          loadAdminNotifications();
+          loadEvents();
+          loadAnalytics();
+        });
+      }
       window.dispatchEvent(new Event('sa:auth-ready'));
     } else {
       authView.classList.remove('hidden');
@@ -23,8 +34,49 @@
     }
   }
 
+  async function loadAdminNotifications() {
+    try {
+      const { notifications, unread_count } = await api('/api/admin/notifications');
+      const card = document.getElementById('admin-notifications-card');
+      const list = document.getElementById('admin-notifications-list');
+      const badge = document.getElementById('admin-notif-unread');
+      if (!card || !list) return;
+      if (!notifications || !notifications.length) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      if (badge) {
+        badge.textContent = unread_count ? `${unread_count} unread` : 'All read';
+        badge.className = `sa-badge ${unread_count ? 'sa-badge-warn' : 'sa-badge-info'}`;
+      }
+      list.innerHTML = notifications
+        .slice(0, 8)
+        .map(
+          (n) => `
+          <div style="padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;background:${n.is_read ? 'var(--bg-elevated)' : '#fdf6e9'};${n.is_read ? 'opacity:0.8;' : ''}">
+            <div class="flex-between">
+              <strong>${escapeHtml(n.title)}</strong>
+              <span class="muted" style="font-size:0.75rem;">${escapeHtml(n.created_at)}</span>
+            </div>
+            <div style="font-size:0.84rem;margin-top:4px;">${escapeHtml(n.message)}</div>
+          </div>`
+        )
+        .join('');
+    } catch (_) {}
+  }
+
+  document.getElementById('btn-admin-mark-notifs-read')?.addEventListener('click', async () => {
+    try {
+      await api('/api/admin/notifications/read', { method: 'POST' });
+      await loadAdminNotifications();
+    } catch (err) {
+      showToast(err.message || 'Failed to mark notifications read.', 'error');
+    }
+  });
+
   async function loadAllTabs() {
-    await Promise.all([loadAnalytics(), loadVenues(), loadClubs(), loadEvents(), loadSettings()]);
+    await Promise.all([loadAnalytics(), loadVenues(), loadClubs(), loadEvents(), loadSettings(), loadAdminNotifications()]);
   }
 
   async function loadAnalytics() {

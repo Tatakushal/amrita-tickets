@@ -425,8 +425,48 @@
 
           <div class="two-col">
             <div>
-              <h3 style="margin-top:0;">Live Color-Coded Seat Grid</h3>
-              <p class="muted" style="font-size:0.82rem;margin-top:-6px;">Click any occupied seat to view attendee details.</p>
+              <div class="flex-between" style="margin-bottom:6px;flex-wrap:wrap;gap:8px;">
+                <div>
+                  <h3 style="margin:0;">Live Color-Coded Seat Grid</h3>
+                  <p class="muted" style="font-size:0.82rem;margin:2px 0 0;">Click any occupied seat to inspect details, or edit available seats below.</p>
+                </div>
+                <button type="button" id="btn-toggle-dash-seating" class="btn btn-secondary btn-sm">Edit Seating Plan</button>
+              </div>
+              <div id="dash-seating-editor" class="hidden" style="padding:12px;border:1.5px solid var(--accent);border-radius:12px;background:var(--bg-elevated);margin-bottom:12px;">
+                <div class="form-row" style="margin-bottom:10px;">
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label>Seating Policy</label>
+                    <select id="dash-edit-policy">
+                      <option value="mixed">Open / Mixed Seating</option>
+                      <option value="gender_split_lr">Gender-Split (Male Left / Female Right)</option>
+                      <option value="venue_zones">Venue Custom Zones</option>
+                    </select>
+                  </div>
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label>Allocation Mode</label>
+                    <select id="dash-edit-alloc">
+                      <option value="next_available">Auto-Assign at Door (Next Available)</option>
+                      <option value="designated">Student Picks Seat (Designated)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="flex-gap" style="flex-wrap:wrap;margin-bottom:10px;">
+                  <span class="muted" style="font-size:0.8rem;font-weight:700;">Brush (click available/disabled seats):</span>
+                  <button type="button" class="btn btn-danger btn-sm dash-brush-btn" data-brush="disabled">Disable / Exclude</button>
+                  <button type="button" class="btn btn-secondary btn-sm dash-brush-btn" data-brush="faculty">Faculty</button>
+                  <button type="button" class="btn btn-secondary btn-sm dash-brush-btn" data-brush="vip">VIP</button>
+                  <button type="button" class="btn btn-secondary btn-sm dash-brush-btn" data-brush="male">Male Zone</button>
+                  <button type="button" class="btn btn-secondary btn-sm dash-brush-btn" data-brush="female">Female Zone</button>
+                  <button type="button" class="btn btn-secondary btn-sm dash-brush-btn" data-brush="general">General</button>
+                </div>
+                <div class="flex-between" style="flex-wrap:wrap;gap:8px;">
+                  <span class="muted" style="font-size:0.78rem;">Already booked/checked-in seats are locked &amp; safe. Super Admin will be notified automatically.</span>
+                  <div class="flex-gap">
+                    <button type="button" id="btn-cancel-dash-seating" class="btn btn-secondary btn-sm">Cancel</button>
+                    <button type="button" id="btn-save-dash-seating" class="btn btn-primary btn-sm">Save Seating &amp; Notify Admin</button>
+                  </div>
+                </div>
+              </div>
               <div id="dash-seat-map"></div>
             </div>
 
