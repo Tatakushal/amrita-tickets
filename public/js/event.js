@@ -63,7 +63,6 @@
             <option value="AIE">AIE (AI &amp; Engineering)</option>
             <option value="AID">AID (AI &amp; Data Science)</option>
             <option value="ECE">ECE</option>
-            <option value="EEE">EEE</option>
             <option value="QC">QC</option>
             <option value="BBA/MBA">BBA / MBA</option>
             <option value="Other">Other</option>
