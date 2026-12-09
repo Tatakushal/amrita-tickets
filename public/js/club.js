@@ -971,6 +971,16 @@
     syncComp();
   }
 
+  // Hide "Max Group Size" whenever "Individual Only" is selected
+  const clubAllowGroup = document.getElementById('club-allow-group');
+  const clubMaxGroupWrap = document.getElementById('club-max-group-wrap');
+  if (clubAllowGroup && clubMaxGroupWrap) {
+    const syncGroupSize = () => clubMaxGroupWrap.classList.toggle('hidden', clubAllowGroup.value !== '1');
+    clubAllowGroup.addEventListener('change', syncGroupSize);
+    document.getElementById('create-event-form')?.addEventListener('reset', () => setTimeout(syncGroupSize, 0));
+    syncGroupSize();
+  }
+
   (async () => {
     await loadBranding();
     await checkSession();

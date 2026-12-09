@@ -288,14 +288,14 @@
               </div>
               <div class="form-group">
                 <label>Group Bookings</label>
-                <select name="allow_group_booking">
+                <select id="club-allow-group" name="allow_group_booking">
                   <option value="0">Individual Only (1 per booking)</option>
                   <option value="1">Allow Group Bookings</option>
                 </select>
               </div>
-              <div class="form-group">
+              <div id="club-max-group-wrap" class="form-group hidden">
                 <label>Max Group Size</label>
-                <input name="max_group_size" type="number" min="1" max="10" value="4" />
+                <input name="max_group_size" type="number" min="2" max="10" value="4" />
               </div>
             </div>
           </div>
