@@ -285,9 +285,15 @@ async function sendBookingConfirmationEmail({ student, event, venue, ticket }) {
            <div style="font-size:13px;color:#cbd5e1;">Your seat will be automatically assigned when your QR code is scanned at the venue door.</div>
          </div>`;
 
+    const baseUrl = String(config.appUrl || '').replace(/\/+$/, '');
+    const useHttpsQrUrl = /^https:\/\//i.test(baseUrl);
+    const qrImgSrc = useHttpsQrUrl
+      ? `${baseUrl}/api/public/qr/${encodeURIComponent(ticket.qr_token)}.png`
+      : 'cid:ticket-qr-code';
+
     const qrSectionHtml = `
       <div style="text-align:center;background:#ffffff;border-radius:12px;padding:18px;margin-bottom:16px;">
-        <img src="cid:ticket-qr-code" alt="Ticket QR Code" width="200" height="200" style="display:block;margin:0 auto;" />
+        <img src="${qrImgSrc}" alt="Ticket QR Code" width="210" height="210" style="display:block;margin:0 auto;border:0;" />
         <div style="margin-top:10px;font-family:monospace;font-size:12px;color:#111827;font-weight:700;">${ticket.qr_token}</div>
       </div>`;
 
@@ -318,6 +324,7 @@ async function sendBookingConfirmationEmail({ student, event, venue, ticket }) {
         {
           filename: 'ticket-qr.png',
           content: qrBuffer,
+          contentType: 'image/png',
           cid: 'ticket-qr-code',
         },
       ],

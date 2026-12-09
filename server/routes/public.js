@@ -1,7 +1,7 @@
 const express = require('express');
 const db = require('../db/database');
 const config = require('../config');
-const { generateQrDataUrl } = require('../services/qrService');
+const { generateQrDataUrl, generateQrBuffer } = require('../services/qrService');
 
 const router = express.Router();
 
@@ -198,6 +198,31 @@ router.get('/tickets/:token', async (req, res) => {
 
   const qrDataUrl = await generateQrDataUrl(ticket.qr_token);
   res.json({ ticket, qrDataUrl, seats });
+});
+
+/**
+ * GET /api/public/qr/:token.png
+ * Serves a crisp PNG QR code for a real issued ticket token so Gmail/Outlook/Apple Mail
+ * render the QR code reliably via HTTPS without stripping inline data URIs.
+ */
+router.get('/qr/:token.png', async (req, res) => {
+  const token = String(req.params.token || '').trim();
+  if (!token || token.length > 120) {
+    return res.status(404).end();
+  }
+  const ticket = db.get('SELECT qr_token FROM tickets WHERE qr_token = ?', [token]);
+  if (!ticket) {
+    return res.status(404).end();
+  }
+  try {
+    const png = await generateQrBuffer(ticket.qr_token);
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    return res.send(png);
+  } catch (_) {
+    return res.status(500).end();
+  }
 });
 
 module.exports = router;
