@@ -65,12 +65,18 @@
             <option value="ECE">ECE</option>
             <option value="QC">QC</option>
             <option value="BBA/MBA">BBA / MBA</option>
-            <option value="Other">Other</option>
           </select>
         </div>
         <div class="form-group">
-          <label>Section</label>
-          <input name="section" placeholder="e.g. A / B / C" />
+          <label>Section *</label>
+          <select name="section" required>
+            <option value="A">Section A</option>
+            <option value="B">Section B</option>
+            <option value="C">Section C</option>
+            <option value="D">Section D</option>
+            <option value="E">Section E</option>
+            <option value="F">Section F</option>
+          </select>
         </div>
       </div>
       <div class="form-row">
