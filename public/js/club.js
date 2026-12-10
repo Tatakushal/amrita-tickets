@@ -319,6 +319,18 @@
         : '<option value="">Add members in Club Members tab first</option>';
     }
 
+    // Populate "Pass Down Club Position" dropdowns
+    const passFrom = document.getElementById('club-pass-from');
+    const passTo = document.getElementById('club-pass-to');
+    if (passFrom && passTo) {
+      const opts = members.length
+        ? members.map((m) => `<option value="${m.id}">${escapeHtml(m.name)} — ${escapeHtml(m.designation)}</option>`).join('')
+        : '<option value="">Add at least 2 club members first</option>';
+      passFrom.innerHTML = opts;
+      passTo.innerHTML = opts;
+      if (members.length >= 2) passTo.selectedIndex = 1;
+    }
+
     const el = document.getElementById('club-members-table');
     if (!members.length) {
       el.innerHTML = '<div style="padding:18px;" class="muted">No club members added yet. Add your office bearers &amp; coordinators above.</div>';
@@ -1111,6 +1123,31 @@
       await loadClubMembers();
     } catch (err) {
       showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('club-pass-down-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const fromId = fd.get('from_member_id');
+    const toId = fd.get('to_member_id');
+    if (!fromId || !toId || fromId === toId) {
+      showToast('Please select two different club members for handover.', 'error');
+      return;
+    }
+    const fromTxt = document.getElementById('club-pass-from')?.selectedOptions[0]?.textContent || 'outgoing member';
+    const toTxt = document.getElementById('club-pass-to')?.selectedOptions[0]?.textContent || 'incoming member';
+    if (!confirm(`Pass down position from:\n${fromTxt}\n\nto:\n${toTxt}?`)) return;
+    try {
+      const res = await api('/api/club/members/pass-down', {
+        method: 'POST',
+        body: Object.fromEntries(fd.entries()),
+      });
+      showToast(res.message || 'Position passed down!', 'success');
+      e.target.reset();
+      await loadClubMembers();
+    } catch (err) {
+      showToast(err.message || 'Failed to pass down position.', 'error');
     }
   });
 

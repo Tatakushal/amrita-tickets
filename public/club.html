@@ -682,6 +682,31 @@
           </form>
         </div>
 
+        <!-- Pass Down Club Leadership Position -->
+        <div class="card" style="margin-bottom:20px;border-color:var(--accent);">
+          <h3 style="margin-top:0;">Pass Down Club Position (Handover)</h3>
+          <p class="muted" style="font-size:0.84rem;margin-top:-6px;">
+            Transfer a leadership role (e.g. President, Secretary, Treasurer) to the incoming member. The outgoing member is automatically archived as <em>Former &lt;Role&gt;</em>.
+          </p>
+          <form id="club-pass-down-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label>From Member (Current Role) *</label>
+                <select id="club-pass-from" name="from_member_id" required></select>
+              </div>
+              <div class="form-group">
+                <label>Pass Position To *</label>
+                <select id="club-pass-to" name="to_member_id" required></select>
+              </div>
+              <div class="form-group">
+                <label>Outgoing Member's New Title (Optional)</label>
+                <input name="outgoing_designation" placeholder="Defaults to Former <Role>" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Pass Down Position</button>
+          </form>
+        </div>
+
         <div class="card">
           <h3 style="margin-top:0;">Club Roster &amp; Active Logins</h3>
           <div id="club-members-table" class="table-wrap"></div>

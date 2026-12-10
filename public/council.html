@@ -271,6 +271,43 @@
           </form>
         </div>
 
+        <!-- Pass Down Student Council Position (Annual Handover) -->
+        <div class="card" style="margin-bottom:20px;border-color:var(--accent);">
+          <h3 style="margin-top:0;">Pass Down Student Council Position (Handover)</h3>
+          <p class="muted" style="font-size:0.84rem;margin-top:-6px;">
+            Transfer a Student Council office-bearer position (and Council Head approval authority, if applicable) to the incoming member.
+          </p>
+          <form id="council-pass-down-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label>From Council Member *</label>
+                <select id="council-pass-from" name="from_member_id" required></select>
+              </div>
+              <div class="form-group">
+                <label>Pass Position To *</label>
+                <select id="council-pass-to" name="to_member_id" required></select>
+              </div>
+              <div class="form-group">
+                <label>Outgoing Member's New Title (Optional)</label>
+                <input name="outgoing_position" placeholder="Defaults to Former <Position>" />
+              </div>
+            </div>
+            <div class="flex-between" style="flex-wrap:wrap;gap:10px;">
+              <div class="flex-gap" style="flex-wrap:wrap;">
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0;">
+                  <input name="transfer_head" type="checkbox" checked style="width:auto;" />
+                  <span><strong>Transfer Council Head Authority</strong> (if outgoing is Head)</span>
+                </label>
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0;">
+                  <input name="revoke_outgoing_login" type="checkbox" style="width:auto;" />
+                  <span>Disable outgoing member's portal login</span>
+                </label>
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm">Pass Down Position</button>
+            </div>
+          </form>
+        </div>
+
         <div class="card">
           <h3 style="margin-top:0;">Student Council Roster &amp; Logins</h3>
           <div id="council-members-table" class="table-wrap"></div>

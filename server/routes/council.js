@@ -114,6 +114,65 @@ function requireCouncilHead(req, res, next) {
 }
 
 /**
+ * POST /api/council/members/pass-down
+ * Passes a Student Council position (and optionally Council Head authority) from one member to another.
+ */
+router.post('/members/pass-down', requireCouncilHead, (req, res) => {
+  const fromId = Number(req.body?.from_member_id);
+  const toId = Number(req.body?.to_member_id);
+  const transferHead = req.body?.transfer_head !== false && req.body?.transfer_head !== 'false' && req.body?.transfer_head !== '0';
+  const revokeOutgoingLogin =
+    req.body?.revoke_outgoing_login === true ||
+    req.body?.revoke_outgoing_login === 'true' ||
+    req.body?.revoke_outgoing_login === '1';
+  const customOutgoing = String(req.body?.outgoing_position || '').trim();
+
+  if (!fromId || !toId || fromId === toId) {
+    return res.status(400).json({ error: 'Please select two different Student Council members for the handover.' });
+  }
+
+  const fromMem = db.get('SELECT * FROM council_members WHERE id = ?', [fromId]);
+  const toMem = db.get('SELECT * FROM council_members WHERE id = ?', [toId]);
+  if (!fromMem || !toMem) {
+    return res.status(404).json({ error: 'One or both selected Student Council members were not found.' });
+  }
+
+  const passedPosition = fromMem.position || 'Council Member';
+  const nextOutgoingPosition =
+    customOutgoing || (passedPosition.startsWith('Former ') ? passedPosition : `Former ${passedPosition}`);
+  const shouldMoveHead = Boolean(fromMem.is_head) && transferHead;
+
+  db.transaction((tx) => {
+    tx.run(
+      `UPDATE council_members SET position = ?, is_head = CASE WHEN ? = 1 THEN 1 ELSE is_head END WHERE id = ?`,
+      [passedPosition, shouldMoveHead ? 1 : 0, toMem.id]
+    );
+    tx.run(
+      `UPDATE council_members
+       SET position = ?,
+           is_head = CASE WHEN ? = 1 THEN 0 ELSE is_head END,
+           can_login = CASE WHEN ? = 1 THEN 0 ELSE can_login END
+       WHERE id = ?`,
+      [nextOutgoingPosition, shouldMoveHead ? 1 : 0, revokeOutgoingLogin ? 1 : 0, fromMem.id]
+    );
+    tx.run(
+      `INSERT INTO corrections_log (correction_type, related_item, note, created_by)
+       VALUES ('Council Position Handover', ?, ?, ?)`,
+      [
+        passedPosition,
+        `Passed "${passedPosition}"${shouldMoveHead ? ' (+ Council Head authority)' : ''} from ${fromMem.name} (${nextOutgoingPosition}) to ${toMem.name}.`,
+        req.auth.email || req.auth.name || 'Student Council',
+      ]
+    );
+  });
+
+  res.json({
+    ok: true,
+    message: `Passed "${passedPosition}"${shouldMoveHead ? ' & Council Head authority' : ''} from ${fromMem.name} to ${toMem.name}!`,
+  });
+});
+
+/**
  * POST /api/council/members
  * Add a Student Council office bearer (only Student Council Head / Super Admin).
  */

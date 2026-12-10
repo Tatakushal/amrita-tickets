@@ -187,6 +187,23 @@
       btn.addEventListener('click', () => openCouncilClubDetail(Number(btn.dataset.viewClub)));
     });
 
+    // Populate "Pass Down Student Council Position" dropdowns
+    const cPassFrom = document.getElementById('council-pass-from');
+    const cPassTo = document.getElementById('council-pass-to');
+    if (cPassFrom && cPassTo) {
+      const opts = members.length
+        ? members
+            .map(
+              (m) =>
+                `<option value="${m.id}">${escapeHtml(m.name)} — ${escapeHtml(m.position)}${m.is_head ? ' [Head]' : ''}</option>`
+            )
+            .join('')
+        : '<option value="">Add at least 2 council members first</option>';
+      cPassFrom.innerHTML = opts;
+      cPassTo.innerHTML = opts;
+      if (members.length >= 2) cPassTo.selectedIndex = 1;
+    }
+
     // Council members table
     const memEl = document.getElementById('council-members-table');
     memEl.innerHTML = members.length
@@ -454,6 +471,37 @@
       bodyEl.innerHTML = `<div class="muted" style="padding:14px;color:var(--danger);">${escapeHtml(err.message || 'Failed to load club details.')}</div>`;
     }
   }
+
+  document.getElementById('council-pass-down-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const fromId = fd.get('from_member_id');
+    const toId = fd.get('to_member_id');
+    if (!fromId || !toId || fromId === toId) {
+      showToast('Please select two different Student Council members for handover.', 'error');
+      return;
+    }
+    const fromTxt = document.getElementById('council-pass-from')?.selectedOptions[0]?.textContent || 'outgoing member';
+    const toTxt = document.getElementById('council-pass-to')?.selectedOptions[0]?.textContent || 'incoming member';
+    if (!confirm(`Pass down Student Council position from:\n${fromTxt}\n\nto:\n${toTxt}?`)) return;
+    try {
+      const res = await api('/api/council/members/pass-down', {
+        method: 'POST',
+        body: {
+          from_member_id: fromId,
+          to_member_id: toId,
+          outgoing_position: fd.get('outgoing_position') || '',
+          transfer_head: e.target.querySelector('[name="transfer_head"]')?.checked,
+          revoke_outgoing_login: e.target.querySelector('[name="revoke_outgoing_login"]')?.checked,
+        },
+      });
+      showToast(res.message || 'Council position passed down!', 'success');
+      e.target.reset();
+      await loadAll();
+    } catch (err) {
+      showToast(err.message || 'Failed to pass down council position.', 'error');
+    }
+  });
 
   (async () => {
     await loadBranding();

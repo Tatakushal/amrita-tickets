@@ -190,6 +190,48 @@ router.post('/members', (req, res) => {
 });
 
 /**
+ * POST /api/club/members/pass-down
+ * Passes a club leadership position (e.g. President, Secretary, Treasurer) from one member to another.
+ */
+router.post('/members/pass-down', (req, res) => {
+  const fromId = Number(req.body?.from_member_id);
+  const toId = Number(req.body?.to_member_id);
+  const customOutgoing = String(req.body?.outgoing_designation || '').trim();
+
+  if (!fromId || !toId || fromId === toId) {
+    return res.status(400).json({ error: 'Please choose two different club members for the handover.' });
+  }
+
+  const fromMem = db.get('SELECT * FROM club_members WHERE id = ? AND club_id = ?', [fromId, req.auth.id]);
+  const toMem = db.get('SELECT * FROM club_members WHERE id = ? AND club_id = ?', [toId, req.auth.id]);
+  if (!fromMem || !toMem) {
+    return res.status(404).json({ error: 'One or both selected club members were not found in your club.' });
+  }
+
+  const passedRole = fromMem.designation || 'Office Bearer';
+  const nextOutgoingRole = customOutgoing || (passedRole.startsWith('Former ') ? passedRole : `Former ${passedRole}`);
+
+  db.transaction((tx) => {
+    tx.run('UPDATE club_members SET designation = ? WHERE id = ? AND club_id = ?', [passedRole, toMem.id, req.auth.id]);
+    tx.run('UPDATE club_members SET designation = ? WHERE id = ? AND club_id = ?', [nextOutgoingRole, fromMem.id, req.auth.id]);
+    tx.run(
+      `INSERT INTO corrections_log (correction_type, related_item, note, created_by)
+       VALUES ('Club Position Handover', ?, ?, ?)`,
+      [
+        `${req.auth.name || 'Club'} — ${passedRole}`,
+        `Passed "${passedRole}" from ${fromMem.name} (${nextOutgoingRole}) to ${toMem.name}.`,
+        req.auth.email || req.auth.name || 'Club',
+      ]
+    );
+  });
+
+  res.json({
+    ok: true,
+    message: `Passed "${passedRole}" from ${fromMem.name} to ${toMem.name}! (${fromMem.name} is now ${nextOutgoingRole}.)`,
+  });
+});
+
+/**
  * PATCH /api/club/members/:memberId
  * Toggle portal login access or reset a club member's password.
  */
