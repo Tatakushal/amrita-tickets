@@ -621,6 +621,18 @@ body.sa-body .cal-chip.hackathon { background: #e8f6ef; color: #145942; border-c
   .sa-two-col { grid-template-columns: 1fr; }
   .sa-content { padding: 18px 16px 40px; }
   .cc-header-top, .cc-nav-strip { padding-left: 16px; padding-right: 16px; }
+  .cc-nav-strip { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; }
+  .cc-nav-strip > * { flex-shrink: 0; }
+  .sa-subtabs { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; }
+  .sa-subtabs > * { flex-shrink: 0; white-space: nowrap; }
+  .sa-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
+
+@media (max-width: 640px) {
+  .sa-page-head { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .sa-card { padding: 16px; }
+  .sa-card .flex-between { flex-wrap: wrap; gap: 10px; }
+  .sa-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
 
 @media print {
