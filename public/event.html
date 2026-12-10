@@ -34,19 +34,17 @@
       <p class="muted">Loading event details...</p>
     </div>
 
-    <div class="two-col">
-      <!-- Left: Event Description -->
-      <section style="display:flex;flex-direction:column;gap:20px;">
-        <div class="card">
-          <div class="flex-between" style="margin-bottom:10px;">
-            <h3 style="margin:0;">About This Event</h3>
-            <span id="venue-cap-pill" class="pill pill-info"></span>
-          </div>
-          <p id="event-description" class="muted" style="white-space:pre-line;margin-bottom:0;"></p>
+    <div style="display:flex;flex-direction:column;gap:20px;max-width:860px;margin:0 auto;">
+      <!-- Top: Event Description -->
+      <section class="card">
+        <div class="flex-between" style="margin-bottom:10px;">
+          <h3 style="margin:0;">About This Event</h3>
+          <span id="venue-cap-pill" class="pill pill-info"></span>
         </div>
+        <p id="event-description" class="muted" style="white-space:pre-line;margin-bottom:0;"></p>
       </section>
 
-      <!-- Right: Fast Booking Form (Single or Group) -->
+      <!-- Below: Fast Booking Form (Single or Group) -->
       <section class="card" id="booking-panel">
         <div class="flex-between" style="margin-bottom:12px;">
           <h3 style="margin:0;">Instant Ticket Booking</h3>
