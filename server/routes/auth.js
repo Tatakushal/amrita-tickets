@@ -6,7 +6,7 @@ const config = require('../config');
 const { signToken, setAuthCookie, clearAuthCookie, optionalAuth, requireAuth } = require('../middleware/auth');
 const { validateStrongPassword, sanitizeSafeUrl } = require('../middleware/security');
 const { upload, persistUploadedFile } = require('../middleware/upload');
-const { sendPasswordResetEmail } = require('../services/emailService');
+const { sendPasswordResetEmail, sendClubAdvisorRegistrationEmail } = require('../services/emailService');
 
 const router = express.Router();
 
@@ -330,11 +330,36 @@ router.post('/club/register', upload.single('logo_file'), async (req, res) => {
     }
   });
 
+  // Notify each listed Faculty / Class Advisor by email (non-blocking)
+  const advisorsWithEmail = advisorList.filter((a) => a.email && a.email.includes('@'));
+  if (advisorsWithEmail.length) {
+    Promise.allSettled(
+      advisorsWithEmail.map((adv) =>
+        sendClubAdvisorRegistrationEmail({
+          to: adv.email,
+          advisorName: adv.name,
+          advisorDesignation: adv.designation,
+          clubName: name.trim(),
+          clubCategory: safeCategory,
+          clubEmail: contact_email.trim().toLowerCase(),
+          presidentName: String(president_name).trim(),
+          presidentRoll: String(president_roll || '').trim().toUpperCase(),
+          presidentEmail: String(president_email || '').trim().toLowerCase(),
+          presidentPhone: String(president_phone || '').trim(),
+        })
+      )
+    ).catch(() => {});
+  }
+
   res.status(201).json({
     id: clubId,
     logo_url: finalLogo,
     advisors_count: advisorList.length,
-    message: 'Club registered with logo, President, and Faculty Advisor(s)! Your account is pending Super Admin approval.',
+    advisors_notified: advisorsWithEmail.length,
+    message:
+      advisorsWithEmail.length > 0
+        ? `Club registered with logo, President, and ${advisorList.length} Advisor(s) (email alert sent)! Pending Super Admin approval.`
+        : 'Club registered with logo, President, and Faculty Advisor(s)! Your account is pending Super Admin approval.',
   });
 });
 

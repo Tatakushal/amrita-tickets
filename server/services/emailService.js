@@ -519,11 +519,59 @@ async function sendTestEmail(to) {
   }
 }
 
+/**
+ * Notifies each Faculty / Class Advisor when a campus club registers listing them as advisor.
+ */
+async function sendClubAdvisorRegistrationEmail({
+  to,
+  advisorName,
+  advisorDesignation,
+  clubName,
+  clubCategory,
+  clubEmail,
+  presidentName,
+  presidentRoll,
+  presidentEmail,
+  presidentPhone,
+}) {
+  if (!to || !String(to).includes('@')) return { ok: false, skipped: true };
+  try {
+    const settings = db.getSettings();
+    const collegeName = settings.college_name || 'Amrita Vishwa Vidyapeetham (Amaravati)';
+    const html = `
+      <div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e6dfd4;border-radius:12px;">
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:#a9264b;font-weight:700;">${collegeName} · Club Registration Alert</div>
+        <h2 style="margin:8px 0 12px;color:#1f1b1a;">New Club Registered: ${clubName}</h2>
+        <p style="margin:0 0 12px;">Dear <strong>${advisorName || 'Faculty Advisor'}</strong>,</p>
+        <p style="margin:0 0 14px;">A new campus club has registered on the <strong>${collegeName}</strong> Events Portal with you listed as <strong>${advisorDesignation || 'Faculty Advisor'}</strong>.</p>
+        <div style="background:#faf5ec;border-left:4px solid #a9264b;padding:12px 14px;border-radius:6px;margin-bottom:14px;font-size:14px;line-height:1.6;">
+          <div><strong>Club Name:</strong> ${clubName} (${clubCategory})</div>
+          <div><strong>Official Club Email:</strong> ${clubEmail}</div>
+          <div><strong>Club President:</strong> ${presidentName}${presidentRoll ? ` (${presidentRoll})` : ''}</div>
+          ${presidentEmail || presidentPhone ? `<div><strong>President Contact:</strong> ${[presidentEmail, presidentPhone].filter(Boolean).join(' · ')}</div>` : ''}
+          <div><strong>Status:</strong> Pending Super Admin Approval</div>
+        </div>
+        <p style="font-size:12px;color:#665f58;margin:0;">If you did not authorize this club registration, please inform the Student Affairs / Super Admin office immediately.</p>
+      </div>`;
+    const res = await deliverEmail({
+      to,
+      subject: `[Club Registration] ${clubName} listed you as ${advisorDesignation || 'Advisor'} – ${collegeName}`,
+      html,
+    });
+    if (res.previewUrl) console.log(`[Email] Club advisor alert preview for ${to}: ${res.previewUrl}`);
+    return { ok: true, previewUrl: res.previewUrl };
+  } catch (err) {
+    console.error('[Email] Failed to send club advisor registration email:', err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
 module.exports = {
   sendBookingConfirmationEmail,
   sendSeatAssignedEmail,
   sendGraceMarksEmail,
   sendPasswordResetEmail,
   sendEventDecisionEmail,
+  sendClubAdvisorRegistrationEmail,
   sendTestEmail,
 };
