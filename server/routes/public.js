@@ -115,7 +115,7 @@ router.get('/events/:id', (req, res) => {
      FROM events e
      JOIN clubs c ON c.id = e.club_id
      JOIN venues v ON v.id = e.venue_id
-     WHERE e.id = ? AND e.status != 'draft'`,
+     WHERE e.id = ? AND e.status = 'published'`,
     [eventId]
   );
 
