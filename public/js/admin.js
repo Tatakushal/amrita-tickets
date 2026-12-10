@@ -34,35 +34,63 @@
     }
   }
 
-  async function loadAdminNotifications() {
-    try {
-      const { notifications, unread_count } = await api('/api/admin/notifications');
-      const card = document.getElementById('admin-notifications-card');
-      const list = document.getElementById('admin-notifications-list');
-      const badge = document.getElementById('admin-notif-unread');
-      if (!card || !list) return;
-      if (!notifications || !notifications.length) {
-        card.classList.add('hidden');
-        return;
-      }
-      card.classList.remove('hidden');
-      if (badge) {
-        badge.textContent = unread_count ? `${unread_count} unread` : 'All read';
-        badge.className = `sa-badge ${unread_count ? 'sa-badge-warn' : 'sa-badge-info'}`;
-      }
-      list.innerHTML = notifications
-        .slice(0, 8)
+  let cachedAdminNotifications = [];
+  let adminNotifsExpanded = false;
+
+  function renderAdminNotifications() {
+    const card = document.getElementById('admin-notifications-card');
+    const list = document.getElementById('admin-notifications-list');
+    if (!card || !list) return;
+    if (!cachedAdminNotifications.length) {
+      card.classList.add('hidden');
+      return;
+    }
+    card.classList.remove('hidden');
+    const visible = adminNotifsExpanded ? cachedAdminNotifications : cachedAdminNotifications.slice(0, 1);
+    const extraCount = cachedAdminNotifications.length - 1;
+
+    list.innerHTML =
+      visible
         .map(
-          (n) => `
-          <div style="padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;background:${n.is_read ? 'var(--bg-elevated)' : '#fdf6e9'};${n.is_read ? 'opacity:0.8;' : ''}">
+          (n, idx) => `
+          <div class="admin-notif-item" data-toggle-notifs="${idx === 0 && extraCount > 0 ? '1' : '0'}" style="padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;background:${n.is_read ? 'var(--bg-elevated)' : '#fdf6e9'};${n.is_read ? 'opacity:0.85;' : ''}${idx === 0 && extraCount > 0 ? 'cursor:pointer;' : ''}">
             <div class="flex-between">
               <strong>${escapeHtml(n.title)}</strong>
               <span class="muted" style="font-size:0.75rem;">${escapeHtml(n.created_at)}</span>
             </div>
             <div style="font-size:0.84rem;margin-top:4px;">${escapeHtml(n.message)}</div>
+            ${
+              idx === 0 && !adminNotifsExpanded && extraCount > 0
+                ? `<div style="margin-top:6px;font-size:0.78rem;font-weight:700;color:var(--primary);">+ ${extraCount} more alert${extraCount === 1 ? '' : 's'} — click to expand &#9662;</div>`
+                : ''
+            }
           </div>`
         )
-        .join('');
+        .join('') +
+      (extraCount > 0 && adminNotifsExpanded
+        ? `<button type="button" id="btn-collapse-admin-notifs" class="sa-btn sa-btn-sm" style="margin-top:2px;">Show less &#9652;</button>`
+        : '');
+
+    list.querySelector('[data-toggle-notifs="1"]')?.addEventListener('click', () => {
+      adminNotifsExpanded = !adminNotifsExpanded;
+      renderAdminNotifications();
+    });
+    document.getElementById('btn-collapse-admin-notifs')?.addEventListener('click', () => {
+      adminNotifsExpanded = false;
+      renderAdminNotifications();
+    });
+  }
+
+  async function loadAdminNotifications() {
+    try {
+      const { notifications, unread_count } = await api('/api/admin/notifications');
+      cachedAdminNotifications = notifications || [];
+      const badge = document.getElementById('admin-notif-unread');
+      if (badge) {
+        badge.textContent = unread_count ? `${unread_count} unread` : 'All read';
+        badge.className = `sa-badge ${unread_count ? 'sa-badge-warn' : 'sa-badge-info'}`;
+      }
+      renderAdminNotifications();
     } catch (_) {}
   }
 
