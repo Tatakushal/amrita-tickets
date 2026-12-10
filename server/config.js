@@ -46,7 +46,7 @@ const config = {
     theme_accent: process.env.THEME_ACCENT || '#d98a18',
     theme_bg: process.env.THEME_BG || '#faf7f2',
     roll_number_regex: process.env.ROLL_NUMBER_REGEX || '^[A-Za-z0-9._-]{4,30}$',
-    allowed_email_domain: process.env.ALLOWED_EMAIL_DOMAIN || '',
+    allowed_email_domain: process.env.ALLOWED_EMAIL_DOMAIN || 'av.students.amrita.edu',
     default_venue_rows: 10,
     default_seats_per_row: 12,
     allow_group_booking_default: 'false',

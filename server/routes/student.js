@@ -29,9 +29,11 @@ function validateStudentEntry(entry, settings) {
     return { error: `Invalid email address: ${email}` };
   }
 
-  const allowedDomain = (settings.allowed_email_domain || '').trim().toLowerCase();
+  const allowedDomain = (settings.allowed_email_domain || 'av.students.amrita.edu').trim().toLowerCase();
   if (allowedDomain && !email.endsWith(`@${allowedDomain}`) && !email.endsWith(`.${allowedDomain}`)) {
-    return { error: `Email must belong to the ${allowedDomain} domain (${email}).` };
+    return {
+      error: `Please use your official college student email ending with @${allowedDomain} (e.g. av.sc.u4cse24001@${allowedDomain}).`,
+    };
   }
 
   const rollPattern = (settings.roll_number_regex || '').trim();

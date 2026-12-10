@@ -46,8 +46,8 @@
       </div>
       <div class="form-row">
         <div class="form-group">
-          <label>College Email *</label>
-          <input name="email" type="email" required placeholder="student@amrita.edu" />
+          <label>College Email * (<code>@av.students.amrita.edu</code>)</label>
+          <input name="email" type="email" required placeholder="av.sc.u4cse24001@av.students.amrita.edu" pattern="^[A-Za-z0-9._%+-]+@av\.students\.amrita\.edu$" title="Use your official Amrita college student email ending with @av.students.amrita.edu" />
         </div>
         <div class="form-group">
           <label>Phone *</label>
