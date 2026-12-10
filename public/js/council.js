@@ -222,6 +222,7 @@
                   <td>
                     <div class="flex-gap">
                       <button class="btn btn-secondary btn-sm" data-toggle-head="${m.id}" data-next-head="${m.is_head ? 0 : 1}">${m.is_head ? 'Remove Head' : 'Make Head'}</button>
+                      <button class="btn btn-secondary btn-sm" data-edit-council-email="${m.id}" data-name="${escapeHtml(m.name)}" data-email="${escapeHtml(m.email)}">Edit Email</button>
                       <button class="btn btn-secondary btn-sm" data-reset-council="${m.id}" data-name="${escapeHtml(m.name)}">${m.can_login ? 'Reset Pass' : 'Enable Login'}</button>
                       ${m.can_login ? `<button class="btn btn-secondary btn-sm" data-disable-council="${m.id}">Disable</button>` : ''}
                       <button class="btn btn-danger btn-sm" data-del-council="${m.id}">Remove</button>
@@ -242,6 +243,23 @@
         });
         showToast('Council Head approval authority updated.', 'success');
         loadAll();
+      });
+    });
+
+    memEl.querySelectorAll('[data-edit-council-email]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const nextEmail = prompt(`Update Student Council login email for ${btn.dataset.name}:`, btn.dataset.email || '');
+        if (!nextEmail || nextEmail.trim().toLowerCase() === (btn.dataset.email || '').trim().toLowerCase()) return;
+        try {
+          const res = await api(`/api/council/members/${btn.dataset.editCouncilEmail}`, {
+            method: 'PATCH',
+            body: { email: nextEmail.trim() },
+          });
+          showToast(`Updated email for ${btn.dataset.name} to ${res.email}`, 'success');
+          await loadAll();
+        } catch (err) {
+          showToast(err.message || 'Failed to update council email.', 'error');
+        }
       });
     });
 

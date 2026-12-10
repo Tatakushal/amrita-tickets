@@ -250,10 +250,23 @@ router.patch('/members/:id', requireCouncilHead, (req, res) => {
   const member = db.get('SELECT * FROM council_members WHERE id = ?', [Number(req.params.id)]);
   if (!member) return res.status(404).json({ error: 'Council member not found.' });
 
-  const { can_login, is_head, password, position } = req.body || {};
+  const { can_login, is_head, password, position, email } = req.body || {};
   let nextCanLogin = can_login !== undefined ? (can_login ? 1 : 0) : member.can_login;
   const nextIsHead = is_head !== undefined ? (is_head ? 1 : 0) : member.is_head;
   let nextHash = member.password_hash;
+  let nextEmail = member.email;
+
+  if (email !== undefined) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+    const dup = db.get('SELECT id FROM council_members WHERE LOWER(email) = LOWER(?) AND id != ?', [cleanEmail, member.id]);
+    if (dup) {
+      return res.status(409).json({ error: `Email "${cleanEmail}" is already assigned to another council member.` });
+    }
+    nextEmail = cleanEmail;
+  }
 
   if (password) {
     if (String(password).length < 6) {
@@ -268,10 +281,10 @@ router.patch('/members/:id', requireCouncilHead, (req, res) => {
   }
 
   db.run(
-    `UPDATE council_members SET can_login = ?, is_head = ?, password_hash = ?, position = ? WHERE id = ?`,
-    [nextCanLogin, nextIsHead, nextHash, position !== undefined ? String(position).trim() : member.position, member.id]
+    `UPDATE council_members SET email = ?, can_login = ?, is_head = ?, password_hash = ?, position = ? WHERE id = ?`,
+    [nextEmail, nextCanLogin, nextIsHead, nextHash, position !== undefined ? String(position).trim() : member.position, member.id]
   );
-  res.json({ ok: true, message: 'Council member updated.' });
+  res.json({ ok: true, email: nextEmail, message: 'Council member updated.' });
 });
 
 /**

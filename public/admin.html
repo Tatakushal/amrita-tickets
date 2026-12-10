@@ -234,6 +234,7 @@
               <div class="flex-gap">
                 <button type="button" id="btn-test-email" class="sa-btn sa-btn-sm" title="Send a live test email to verify SMTP delivery">Test Email</button>
                 <button type="button" id="btn-open-hw-lock" class="sa-btn sa-btn-sm" title="Manage trusted Super Admin hardware devices">Hardware Lock</button>
+                <button type="button" id="btn-open-change-email" class="sa-btn sa-btn-sm">Change Email</button>
                 <button type="button" id="btn-open-change-pw" class="sa-btn sa-btn-sm">Change Password</button>
                 <a href="/api/admin/backup/sqlite" class="sa-btn sa-btn-sm" title="Download full SQLite database backup">Download Backup DB</a>
               </div>
@@ -787,6 +788,24 @@
       <form id="admin-hw-add-current-form" class="flex-gap" style="padding-top:12px;border-top:1px solid var(--border);">
         <input name="device_name" placeholder="Nickname for this device (optional)" style="flex:1;" />
         <button type="submit" class="sa-btn sa-btn-primary">Save Current Hardware</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Super Admin Email Change -->
+  <div id="change-email-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:440px;">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <h3 style="margin:0;">Change Super Admin Email</h3>
+        <button type="button" id="close-change-email" class="sa-btn sa-btn-sm">Close</button>
+      </div>
+      <p class="muted" style="font-size:0.83rem;margin-top:0;">
+        Update the email used to sign into Super Admin and receive Hardware Lock / Password Reset codes.
+      </p>
+      <form id="change-email-form">
+        <div class="form-group"><label>New Super Admin Email *</label><input name="new_email" type="email" required placeholder="superadmin@av.amrita.edu" /></div>
+        <div class="form-group"><label>Current Password *</label><input name="current_password" type="password" required /></div>
+        <button type="submit" class="sa-btn sa-btn-primary" style="width:100%;">Update Super Admin Email</button>
       </form>
     </div>
   </div>

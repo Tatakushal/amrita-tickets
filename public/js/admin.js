@@ -705,6 +705,23 @@
     }
   });
 
+  // Super Admin Email Change Modal
+  const changeEmailModal = document.getElementById('change-email-modal');
+  document.getElementById('btn-open-change-email')?.addEventListener('click', () => changeEmailModal?.classList.add('open'));
+  document.getElementById('close-change-email')?.addEventListener('click', () => changeEmailModal?.classList.remove('open'));
+  document.getElementById('change-email-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.target).entries());
+    try {
+      const res = await api('/api/admin/change-email', { method: 'POST', body });
+      showToast(res.message || 'Super Admin email updated!', 'success');
+      e.target.reset();
+      changeEmailModal?.classList.remove('open');
+    } catch (err) {
+      showToast(err.message || 'Email update failed.', 'error');
+    }
+  });
+
   // Super Admin Password Change Modal
   const changePwModal = document.getElementById('change-pw-modal');
   document.getElementById('btn-open-change-pw')?.addEventListener('click', () => changePwModal?.classList.add('open'));

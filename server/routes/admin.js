@@ -657,6 +657,40 @@ router.post('/test-email', async (req, res) => {
   res.json({ ok: true, message: `Test email sent successfully to ${to}! Check your inbox.` });
 });
 
+/**
+ * POST /api/admin/change-email
+ * Allows the signed-in Super Admin to update their login email (requires current password confirmation).
+ */
+router.post('/change-email', (req, res) => {
+  const currentPassword = String(req.body?.current_password || '');
+  const cleanEmail = String(req.body?.new_email || '').trim().toLowerCase();
+  if (!currentPassword || !cleanEmail) {
+    return res.status(400).json({ error: 'New email address and current password are required.' });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return res.status(400).json({ error: 'Please enter a valid email address.' });
+  }
+  const admin = db.get('SELECT * FROM admins WHERE id = ?', [req.auth.id]);
+  if (!admin || !bcrypt.compareSync(currentPassword, admin.password_hash)) {
+    return res.status(401).json({ error: 'Current password is incorrect.' });
+  }
+  const dup = db.get('SELECT id FROM admins WHERE LOWER(email) = LOWER(?) AND id != ?', [cleanEmail, admin.id]);
+  if (dup) {
+    return res.status(409).json({ error: `Another Super Admin account already uses "${cleanEmail}".` });
+  }
+
+  db.run('UPDATE admins SET email = ? WHERE id = ?', [cleanEmail, admin.id]);
+  const updatedUser = { id: admin.id, role: 'super_admin', name: admin.name, email: cleanEmail };
+  const token = signToken(updatedUser);
+  setAuthCookie(res, token);
+
+  res.json({
+    ok: true,
+    email: cleanEmail,
+    message: `Super Admin login email updated to ${cleanEmail}!`,
+  });
+});
+
 router.put('/settings', (req, res) => {
   const allowedKeys = [
     'college_name',
