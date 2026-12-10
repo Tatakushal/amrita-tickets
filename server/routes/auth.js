@@ -145,7 +145,7 @@ router.post('/login', (req, res) => {
   }
 
   if (role === 'club') {
-    // 1) Try primary club account
+    // Strictly authenticate using the official club email only
     const club = db.get('SELECT * FROM clubs WHERE LOWER(contact_email) = LOWER(?)', [loginId]);
     if (club && bcrypt.compareSync(password, club.password_hash)) {
       const user = {
@@ -164,34 +164,7 @@ router.post('/login', (req, res) => {
       return res.json({ user, token });
     }
 
-    // 2) Try individual club member login (multiple logins per club)
-    const member = db.get(
-      `SELECT m.*, c.name AS club_name, c.category AS club_category, c.approved AS club_approved,
-              c.can_publish_directly AS club_can_publish
-       FROM club_members m
-       JOIN clubs c ON c.id = m.club_id
-       WHERE LOWER(m.email) = LOWER(?) AND m.can_login = 1`,
-      [loginId]
-    );
-    if (member && member.password_hash && bcrypt.compareSync(password, member.password_hash)) {
-      const user = {
-        id: member.club_id,
-        role: 'club',
-        name: member.club_name,
-        email: member.email,
-        category: member.club_category,
-        approved: Boolean(member.club_approved),
-        can_publish_directly: Boolean(member.club_can_publish),
-        memberId: member.id,
-        memberName: member.name,
-        memberDesignation: member.designation,
-      };
-      const token = signToken(user);
-      setAuthCookie(res, token);
-      return res.json({ user, token });
-    }
-
-    return res.status(401).json({ error: 'Invalid Club or Club Member credentials.' });
+    return res.status(401).json({ error: 'Invalid Club credentials. Please sign in with your official Club Email.' });
   }
 
   if (role === 'council') {
@@ -409,8 +382,6 @@ function findAccountForReset(role, email) {
   if (role === 'club') {
     const c = db.get('SELECT id, name, contact_email AS email FROM clubs WHERE LOWER(contact_email) = LOWER(?)', [cleanEmail]);
     if (c) return { table: 'clubs', dbRole: 'club', id: c.id, name: c.name, email: c.email };
-    const m = db.get('SELECT id, name, email FROM club_members WHERE LOWER(email) = LOWER(?) AND can_login = 1', [cleanEmail]);
-    if (m) return { table: 'club_members', dbRole: 'club_member', id: m.id, name: m.name, email: m.email };
     return null;
   }
   if (role === 'council') {
