@@ -162,7 +162,7 @@
     const clubsEl = document.getElementById('council-clubs-table');
     clubsEl.innerHTML = overview.clubs.length
       ? `<table>
-          <thead><tr><th>Club</th><th>Category</th><th>Department / Room</th><th>Members</th><th>Advisors</th><th>Events</th><th>Status</th></tr></thead>
+          <thead><tr><th>Club</th><th>Category</th><th>President &amp; Advisor</th><th>Members</th><th>Advisors</th><th>Events</th><th>Status</th><th>Details</th></tr></thead>
           <tbody>
             ${overview.clubs
               .map(
@@ -170,17 +170,22 @@
                 <tr>
                   <td><strong>${escapeHtml(c.name)}</strong><br /><span class="muted" style="font-size:0.78rem;">${escapeHtml(c.contact_email)}</span></td>
                   <td>${escapeHtml(c.category)}</td>
-                  <td style="font-size:0.82rem;">${escapeHtml(c.department || '—')}<br /><span class="muted">${escapeHtml(c.meeting_venue || '')}</span></td>
+                  <td style="font-size:0.82rem;">${escapeHtml(c.president_name || '—')}<br /><span class="muted">${escapeHtml(c.faculty_advisor || 'No advisor listed')}</span></td>
                   <td>${c.member_count}</td>
                   <td>${c.advisor_count}</td>
                   <td>${c.event_count}</td>
                   <td><span class="pill ${c.approved ? 'pill-success' : 'pill-warning'}">${c.approved ? 'Approved' : 'Pending'}</span></td>
+                  <td><button type="button" class="btn btn-primary btn-sm" data-view-club="${c.id}">View Details</button></td>
                 </tr>`
               )
               .join('')}
           </tbody>
         </table>`
       : '<div style="padding:18px;" class="muted">No clubs registered yet.</div>';
+
+    clubsEl.querySelectorAll('[data-view-club]').forEach((btn) => {
+      btn.addEventListener('click', () => openCouncilClubDetail(Number(btn.dataset.viewClub)));
+    });
 
     // Council members table
     const memEl = document.getElementById('council-members-table');
@@ -347,6 +352,108 @@
     await api('/api/auth/logout', { method: 'POST' });
     location.reload();
   });
+
+  const clubDetailModal = document.getElementById('council-club-detail-modal');
+  document.getElementById('close-council-club-modal')?.addEventListener('click', () => {
+    clubDetailModal?.classList.remove('open');
+  });
+  clubDetailModal?.addEventListener('click', (e) => {
+    if (e.target === clubDetailModal) clubDetailModal.classList.remove('open');
+  });
+
+  async function openCouncilClubDetail(clubId) {
+    const titleEl = document.getElementById('council-club-modal-title');
+    const bodyEl = document.getElementById('council-club-modal-body');
+    if (!clubDetailModal || !bodyEl) return;
+    titleEl.textContent = 'Loading Club Details...';
+    bodyEl.innerHTML = '<div class="muted" style="padding:18px;">Fetching club profile, advisors, members, and events...</div>';
+    clubDetailModal.classList.add('open');
+
+    try {
+      const { club, advisors, members, events } = await api(`/api/council/clubs/${clubId}`);
+      titleEl.textContent = club.name;
+
+      const advisorsHtml = advisors.length
+        ? `<table>
+            <thead><tr><th>Advisor</th><th>Role</th><th>Dept</th><th>Email / Phone</th></tr></thead>
+            <tbody>${advisors
+              .map(
+                (a) => `<tr>
+                  <td><strong>${escapeHtml(a.name)}</strong></td>
+                  <td><span class="pill pill-info">${escapeHtml(a.designation || 'Advisor')}</span></td>
+                  <td>${escapeHtml(a.department || '—')}</td>
+                  <td style="font-size:0.82rem;">${escapeHtml(a.email || '—')}${a.phone ? `<br /><span class="muted">${escapeHtml(a.phone)}</span>` : ''}</td>
+                </tr>`
+              )
+              .join('')}</tbody>
+          </table>`
+        : `<div class="muted" style="font-size:0.84rem;">${club.faculty_advisor ? escapeHtml(club.faculty_advisor) : 'No faculty advisors listed.'}</div>`;
+
+      const membersHtml = members.length
+        ? `<table>
+            <thead><tr><th>Name</th><th>Role</th><th>Roll Number</th><th>Dept / Yr</th><th>Contact</th></tr></thead>
+            <tbody>${members
+              .map(
+                (m) => `<tr>
+                  <td><strong>${escapeHtml(m.name)}</strong></td>
+                  <td><span class="pill ${/president/i.test(m.designation || '') ? 'pill-primary' : 'pill-muted'}">${escapeHtml(m.designation || 'Member')}</span></td>
+                  <td><code>${escapeHtml(m.roll_number || '—')}</code></td>
+                  <td style="font-size:0.82rem;">${escapeHtml([m.department, m.year].filter(Boolean).join(' · ') || '—')}</td>
+                  <td style="font-size:0.82rem;">${escapeHtml(m.email || '—')}${m.phone ? `<br /><span class="muted">${escapeHtml(m.phone)}</span>` : ''}</td>
+                </tr>`
+              )
+              .join('')}</tbody>
+          </table>`
+        : '<div class="muted" style="font-size:0.84rem;">No club members listed yet.</div>';
+
+      const eventsHtml = events.length
+        ? `<table>
+            <thead><tr><th>Event</th><th>Date &amp; Venue</th><th>Booked / Cap</th><th>Checked In</th><th>Status</th></tr></thead>
+            <tbody>${events
+              .map(
+                (ev) => `<tr>
+                  <td><strong>${escapeHtml(ev.title)}</strong> <span class="pill pill-muted">${escapeHtml(ev.category)}</span></td>
+                  <td style="font-size:0.82rem;">${escapeHtml(formatDate(ev.event_date))}<br /><span class="muted">${escapeHtml(ev.venue_name)}</span></td>
+                  <td>${ev.booked_count} / ${ev.capacity}</td>
+                  <td><strong>${ev.checked_in_count}</strong></td>
+                  <td><span class="pill ${ev.status === 'published' ? 'pill-success' : ev.status === 'pending' ? 'pill-warning' : 'pill-danger'}">${escapeHtml(ev.status)}</span></td>
+                </tr>`
+              )
+              .join('')}</tbody>
+          </table>`
+        : '<div class="muted" style="font-size:0.84rem;">No events hosted by this club yet.</div>';
+
+      bodyEl.innerHTML = `
+        <div style="display:flex;gap:14px;align-items:flex-start;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--bg-elevated);margin-bottom:14px;">
+          ${club.logo_url ? `<img src="${escapeHtml(club.logo_url)}" alt="${escapeHtml(club.name)} logo" style="width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--border);flex-shrink:0;" />` : ''}
+          <div style="flex:1;min-width:0;">
+            <div class="flex-gap" style="margin-bottom:6px;flex-wrap:wrap;">
+              <span class="pill pill-info">${escapeHtml(club.category)}</span>
+              <span class="pill ${club.approved ? 'pill-success' : 'pill-warning'}">${club.approved ? 'Approved Club' : 'Pending Approval'}</span>
+              ${club.founded_year ? `<span class="pill pill-muted">Est. ${escapeHtml(club.founded_year)}</span>` : ''}
+            </div>
+            <div style="font-size:0.86rem;"><strong>Official Club Email:</strong> ${escapeHtml(club.contact_email)}${club.contact_phone ? ` &middot; <strong>Phone:</strong> ${escapeHtml(club.contact_phone)}` : ''}</div>
+            ${club.department || club.meeting_venue ? `<div class="muted" style="font-size:0.82rem;margin-top:3px;">${escapeHtml([club.department, club.meeting_venue].filter(Boolean).join(' · '))}</div>` : ''}
+            ${club.description ? `<p style="margin:8px 0 0;font-size:0.86rem;white-space:pre-wrap;">${escapeHtml(club.description)}</p>` : ''}
+          </div>
+        </div>
+        <div style="margin-bottom:16px;">
+          <h4 style="margin:0 0 8px;">Faculty / Class Advisors (${advisors.length})</h4>
+          <div class="table-wrap">${advisorsHtml}</div>
+        </div>
+        <div style="margin-bottom:16px;">
+          <h4 style="margin:0 0 8px;">Club President &amp; Members (${members.length})</h4>
+          <div class="table-wrap">${membersHtml}</div>
+        </div>
+        <div>
+          <h4 style="margin:0 0 8px;">Club Events (${events.length})</h4>
+          <div class="table-wrap">${eventsHtml}</div>
+        </div>
+      `;
+    } catch (err) {
+      bodyEl.innerHTML = `<div class="muted" style="padding:14px;color:var(--danger);">${escapeHtml(err.message || 'Failed to load club details.')}</div>`;
+    }
+  }
 
   (async () => {
     await loadBranding();

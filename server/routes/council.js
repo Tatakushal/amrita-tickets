@@ -41,6 +41,8 @@ router.get('/overview', (req, res) => {
 
   const clubs = db.all(
     `SELECT c.id, c.name, c.category, c.contact_email, c.approved, c.department, c.meeting_venue,
+       c.faculty_advisor, c.logo_url,
+       (SELECT m.name FROM club_members m WHERE m.club_id = c.id AND LOWER(m.designation) LIKE '%president%' ORDER BY m.id ASC LIMIT 1) AS president_name,
        (SELECT COUNT(*) FROM club_members m WHERE m.club_id = c.id) AS member_count,
        (SELECT COUNT(*) FROM club_advisors a WHERE a.club_id = c.id) AS advisor_count,
        (SELECT COUNT(*) FROM events e WHERE e.club_id = c.id) AS event_count
@@ -49,6 +51,47 @@ router.get('/overview', (req, res) => {
   );
 
   res.json({ totals, events, clubs, canApproveEvents });
+});
+
+/**
+ * GET /api/council/clubs/:id
+ * Full club profile, Faculty Advisors, Team Members (including President), and Events for Student Council.
+ */
+router.get('/clubs/:id', (req, res) => {
+  const clubId = Number(req.params.id);
+  const club = db.get(
+    `SELECT id, name, category, tagline, description, logo_url, faculty_advisor, advisor_email,
+            department, contact_phone, meeting_venue, founded_year, instagram_url, website_url,
+            contact_email, approved, created_at
+     FROM clubs WHERE id = ?`,
+    [clubId]
+  );
+  if (!club) return res.status(404).json({ error: 'Club not found.' });
+
+  const advisors = db.all(
+    `SELECT id, name, designation, department, email, phone, created_at
+     FROM club_advisors WHERE club_id = ? ORDER BY id ASC`,
+    [clubId]
+  );
+  const members = db.all(
+    `SELECT id, name, roll_number, email, phone, designation, department, year, created_at
+     FROM club_members WHERE club_id = ?
+     ORDER BY CASE WHEN LOWER(designation) LIKE '%president%' THEN 0 ELSE 1 END, id ASC`,
+    [clubId]
+  );
+  const events = db.all(
+    `SELECT e.id, e.title, e.category, e.event_date, e.start_time, e.end_time, e.status, e.capacity,
+            CASE WHEN COALESCE(e.custom_place, '') != '' THEN e.custom_place ELSE v.name END AS venue_name,
+            (SELECT COUNT(*) FROM tickets t WHERE t.event_id = e.id AND t.status != 'cancelled') AS booked_count,
+            (SELECT COUNT(*) FROM tickets t WHERE t.event_id = e.id AND t.status = 'checked_in') AS checked_in_count
+     FROM events e
+     JOIN venues v ON v.id = e.venue_id
+     WHERE e.club_id = ?
+     ORDER BY e.event_date DESC, e.start_time DESC`,
+    [clubId]
+  );
+
+  res.json({ club, advisors, members, events });
 });
 
 /**
