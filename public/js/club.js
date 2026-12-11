@@ -4,6 +4,7 @@
   const authView = document.getElementById('club-auth-view');
   const appView = document.getElementById('club-app-view');
   const logoutBtn = document.getElementById('btn-logout');
+  const switchClubBtn = document.getElementById('btn-switch-club');
   const returnAdminBtn = document.getElementById('btn-return-admin');
   const adminSwitcher = document.getElementById('admin-club-switcher');
   const createCard = document.getElementById('create-event-card');
@@ -25,7 +26,15 @@
   let cachedClubEvents = [];
 
   async function checkSession() {
-    const { authenticated, user } = await api('/api/auth/me');
+    let { authenticated, user } = await api('/api/auth/me');
+    const wantPicker = new URLSearchParams(window.location.search).get('choose') === '1';
+    if (wantPicker && authenticated && user?.role === 'club' && user?.impersonatedByAdmin) {
+      await api('/api/auth/return-to-admin', { method: 'POST' });
+      const cleanUrl = window.location.pathname;
+      window.history.replaceState({}, '', cleanUrl);
+      ({ authenticated, user } = await api('/api/auth/me'));
+    }
+
     if (authenticated && user?.role === 'club') {
       authView.classList.add('hidden');
       adminSwitcher.classList.add('hidden');
@@ -33,8 +42,10 @@
       logoutBtn.classList.remove('hidden');
       if (user.impersonatedByAdmin) {
         returnAdminBtn.classList.remove('hidden');
+        switchClubBtn?.classList.remove('hidden');
       } else {
         returnAdminBtn.classList.add('hidden');
+        switchClubBtn?.classList.add('hidden');
       }
       await initClubPortal();
     } else if (authenticated && user?.role === 'super_admin') {
@@ -42,6 +53,7 @@
       appView.classList.add('hidden');
       logoutBtn.classList.remove('hidden');
       returnAdminBtn.classList.add('hidden');
+      switchClubBtn?.classList.add('hidden');
       await loadAdminClubSwitcher();
     } else {
       authView.classList.remove('hidden');
@@ -49,6 +61,7 @@
       appView.classList.add('hidden');
       logoutBtn.classList.add('hidden');
       returnAdminBtn.classList.add('hidden');
+      switchClubBtn?.classList.add('hidden');
     }
   }
 
@@ -68,6 +81,15 @@
       }
     } catch (_) {}
   }
+
+  switchClubBtn?.addEventListener('click', async () => {
+    try {
+      await api('/api/auth/return-to-admin', { method: 'POST' });
+      await checkSession();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
 
   returnAdminBtn.addEventListener('click', async () => {
     try {
