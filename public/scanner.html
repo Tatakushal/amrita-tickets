@@ -70,10 +70,15 @@
       <div class="two-col">
         <!-- Camera + Manual Token Input -->
         <div class="card">
-          <div class="flex-between" style="margin-bottom:12px;">
+          <div class="flex-between" style="margin-bottom:12px;flex-wrap:wrap;gap:8px;">
             <h3 style="margin:0;">Camera QR Scanner</h3>
-            <div class="flex-gap">
+            <div class="flex-gap" style="flex-wrap:wrap;">
+              <select id="camera-facing-select" aria-label="Choose Camera" style="width:auto;min-height:36px;padding:6px 10px;font-size:0.82rem;">
+                <option value="environment" selected>Back Camera</option>
+                <option value="user">Front Camera</option>
+              </select>
               <button id="btn-start-cam" class="btn btn-primary btn-sm">Start Camera</button>
+              <button id="btn-flip-cam" class="btn btn-secondary btn-sm hidden">Flip Cam</button>
               <button id="btn-stop-cam" class="btn btn-secondary btn-sm hidden">Stop</button>
             </div>
           </div>

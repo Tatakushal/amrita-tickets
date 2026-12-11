@@ -198,34 +198,95 @@
     }
   }
 
-  startCamBtn.addEventListener('click', async () => {
+  const camSelect = document.getElementById('camera-facing-select');
+  const flipCamBtn = document.getElementById('btn-flip-cam');
+
+  async function stopCamera() {
+    if (html5QrCode) {
+      try {
+        await html5QrCode.stop();
+      } catch (_) {}
+      try {
+        html5QrCode.clear();
+      } catch (_) {}
+      html5QrCode = null;
+    }
+    stopCamBtn.classList.add('hidden');
+    flipCamBtn?.classList.add('hidden');
+    startCamBtn.classList.remove('hidden');
+  }
+
+  async function pickCameraConfig(preferredFacing = 'environment') {
+    try {
+      const devices = await window.Html5Qrcode.getCameras();
+      if (devices && devices.length > 0) {
+        if (preferredFacing === 'environment') {
+          const backCams = devices.filter((d) => /back|rear|environment/i.test(d.label || ''));
+          if (backCams.length > 0) {
+            const mainBack = backCams.find((d) => !/ultra|wide|macro|tele/i.test(d.label || '')) || backCams[0];
+            return mainBack.id;
+          }
+          if (devices.length > 1) return devices[devices.length - 1].id;
+        } else {
+          const frontCam = devices.find((d) => /front|user|selfie/i.test(d.label || ''));
+          if (frontCam) return frontCam.id;
+          return devices[0].id;
+        }
+      }
+    } catch (_) {}
+    return { facingMode: preferredFacing };
+  }
+
+  async function startCamera() {
     if (typeof window.Html5Qrcode !== 'function') {
       showToast('Camera library failed to load. Use manual QR input below.', 'error');
       return;
     }
+    const facing = camSelect?.value || 'environment';
+    await stopCamera();
     try {
       html5QrCode = new window.Html5Qrcode('qr-reader');
-      await html5QrCode.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 220, height: 220 } },
-        (decodedText) => processToken(decodedText),
-        () => {}
-      );
+      const camTarget = await pickCameraConfig(facing);
+      const scanConfig = { fps: 12, qrbox: { width: 220, height: 220 } };
+      try {
+        await html5QrCode.start(
+          camTarget,
+          scanConfig,
+          (decodedText) => processToken(decodedText),
+          () => {}
+        );
+      } catch (_) {
+        // Fallback to standard facingMode constraint if deviceId failed
+        await html5QrCode.start(
+          { facingMode: facing },
+          scanConfig,
+          (decodedText) => processToken(decodedText),
+          () => {}
+        );
+      }
       startCamBtn.classList.add('hidden');
       stopCamBtn.classList.remove('hidden');
+      flipCamBtn?.classList.remove('hidden');
     } catch (err) {
+      await stopCamera();
       showToast(`Camera access error (HTTPS required on mobile): ${err}`, 'error');
     }
+  }
+
+  startCamBtn.addEventListener('click', startCamera);
+  stopCamBtn.addEventListener('click', stopCamera);
+
+  flipCamBtn?.addEventListener('click', async () => {
+    if (camSelect) {
+      camSelect.value = camSelect.value === 'environment' ? 'user' : 'environment';
+    }
+    await startCamera();
   });
 
-  stopCamBtn.addEventListener('click', async () => {
+  camSelect?.addEventListener('change', async () => {
     if (html5QrCode) {
-      await html5QrCode.stop();
-      html5QrCode.clear();
-      html5QrCode = null;
+      await startCamera();
     }
-    stopCamBtn.classList.add('hidden');
-    startCamBtn.classList.remove('hidden');
   });
 
   document.getElementById('manual-scan-form').addEventListener('submit', async (e) => {
