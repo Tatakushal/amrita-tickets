@@ -125,6 +125,7 @@
                       <button class="btn btn-secondary btn-sm" data-council-recheck="${ev.id}" data-next="${ev.recheck_mode ? 0 : 1}">
                         ${ev.recheck_mode ? 'Re-Check: ON' : 'Re-Check: OFF'}
                       </button>
+                      <button type="button" class="btn btn-secondary btn-sm" data-council-att="${ev.id}">Attendees</button>
                       <a href="/scanner.html?event_id=${ev.id}" class="btn btn-primary btn-sm">Scan</a>
                       <a href="/api/council/events/${ev.id}/export.csv" class="btn btn-secondary btn-sm">CSV</a>
                     </div>
@@ -145,6 +146,10 @@
         showToast('Event approved and published!', 'success');
         loadAll();
       });
+    });
+
+    evEl.querySelectorAll('[data-council-att]').forEach((btn) => {
+      btn.addEventListener('click', () => openCouncilAttendeesModal(Number(btn.dataset.councilAtt)));
     });
 
     evEl.querySelectorAll('[data-council-recheck]').forEach((btn) => {
@@ -387,6 +392,72 @@
     await api('/api/auth/logout', { method: 'POST' });
     location.reload();
   });
+
+  const councilAttModal = document.getElementById('council-attendees-modal');
+  document.getElementById('close-council-att-modal')?.addEventListener('click', () => councilAttModal?.classList.remove('open'));
+  councilAttModal?.addEventListener('click', (e) => {
+    if (e.target === councilAttModal) councilAttModal.classList.remove('open');
+  });
+
+  async function openCouncilAttendeesModal(eventId) {
+    const titleEl = document.getElementById('council-att-modal-title');
+    const bodyEl = document.getElementById('council-att-modal-body');
+    if (!councilAttModal || !bodyEl) return;
+    titleEl.textContent = 'Loading Attendees...';
+    bodyEl.innerHTML = '<div class="muted" style="padding:14px;">Loading event attendees...</div>';
+    councilAttModal.classList.add('open');
+    try {
+      const { event, tickets } = await api(`/api/council/events/${eventId}/tickets`);
+      titleEl.textContent = `Attendees — ${event.title}`;
+      if (!tickets.length) {
+        bodyEl.innerHTML = '<div class="muted" style="padding:14px;">No registrations yet for this event.</div>';
+        return;
+      }
+      bodyEl.innerHTML = `
+        <table>
+          <thead><tr><th>#</th><th>Name</th><th>Roll No</th><th>Dept/Sec/Yr</th><th>Seat</th><th>Status</th><th>Checked In</th><th>Action</th></tr></thead>
+          <tbody>
+            ${tickets
+              .map(
+                (t, i) => `
+                <tr>
+                  <td class="muted">${i + 1}</td>
+                  <td><strong>${escapeHtml(t.student_name)}</strong><br /><span class="muted" style="font-size:0.76rem;">${escapeHtml(t.email)}</span></td>
+                  <td><code>${escapeHtml(t.roll_number)}</code></td>
+                  <td style="font-size:0.8rem;">${escapeHtml(t.department || '—')} / ${escapeHtml(t.section || '—')} / ${escapeHtml(t.year || '—')}</td>
+                  <td><strong>${escapeHtml(t.seat_label || '—')}</strong></td>
+                  <td><span class="pill ${t.status === 'checked_in' ? 'pill-success' : t.status === 'cancelled' ? 'pill-danger' : 'pill-warning'}">${escapeHtml(t.status)}</span></td>
+                  <td style="font-size:0.78rem;">${escapeHtml(t.checked_in_at || '—')}</td>
+                  <td>${
+                    t.status === 'checked_in' || t.status === 'cancelled'
+                      ? `<button type="button" class="btn btn-danger btn-sm btn-council-rm-att" data-tid="${t.id}" data-status="${escapeHtml(t.status)}" data-name="${escapeHtml(t.student_name)}" data-roll="${escapeHtml(t.roll_number)}" data-seat="${escapeHtml(t.seat_label || '')}">Remove</button>`
+                      : '<span class="muted">—</span>'
+                  }</td>
+                </tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>`;
+      bodyEl.querySelectorAll('.btn-council-rm-att').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const seatNote = btn.dataset.seat ? ` Seat ${btn.dataset.seat} will be freed.` : '';
+          if (btn.dataset.status === 'checked_in' && !confirm(`Remove checked-in attendee ${btn.dataset.name} (${btn.dataset.roll})?${seatNote}`)) return;
+          btn.disabled = true;
+          try {
+            const res = await api(`/api/council/events/${eventId}/tickets/${btn.dataset.tid}`, { method: 'DELETE' });
+            showToast(res.message || 'Attendee removed.', 'success');
+            await openCouncilAttendeesModal(eventId);
+            await loadAll();
+          } catch (err) {
+            showToast(err.message || 'Failed to remove attendee.', 'error');
+            btn.disabled = false;
+          }
+        });
+      });
+    } catch (err) {
+      bodyEl.innerHTML = `<div class="muted" style="padding:14px;color:var(--danger);">${escapeHtml(err.message || 'Failed to load attendees.')}</div>`;
+    }
+  }
 
   const clubDetailModal = document.getElementById('council-club-detail-modal');
   document.getElementById('close-council-club-modal')?.addEventListener('click', () => {

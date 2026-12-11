@@ -646,4 +646,79 @@ router.post('/events', upload.single('banner_file'), async (req, res) => {
   });
 });
 
+/**
+ * GET /api/council/events/:id/tickets
+ * Lists attendees for any campus event (accessible by Student Council and Super Admin).
+ */
+router.get('/events/:id/tickets', (req, res) => {
+  const eventId = Number(req.params.id);
+  const event = db.get('SELECT id, title, event_date FROM events WHERE id = ?', [eventId]);
+  if (!event) return res.status(404).json({ error: 'Event not found.' });
+
+  const tickets = db.all(
+    `SELECT t.id, t.roll_number, t.email, t.gender, t.seat_label, t.status, t.booked_at, t.checked_in_at,
+            u.name AS student_name, u.department, u.section, u.year, u.phone
+     FROM tickets t
+     JOIN users u ON u.id = t.user_id
+     WHERE t.event_id = ?
+     ORDER BY CASE WHEN t.status = 'checked_in' THEN 0 WHEN t.status = 'booked' THEN 1 ELSE 2 END, t.checked_in_at DESC, t.booked_at ASC`,
+    [eventId]
+  );
+  res.json({ event, tickets });
+});
+
+/**
+ * DELETE /api/council/events/:id/tickets/:ticketId
+ * Allows Student Council or Super Admin to remove a checked-in (or cancelled) attendee and free their seat.
+ */
+router.delete('/events/:id/tickets/:ticketId', (req, res) => {
+  const eventId = Number(req.params.id);
+  const event = db.get('SELECT id, title FROM events WHERE id = ?', [eventId]);
+  if (!event) return res.status(404).json({ error: 'Event not found.' });
+
+  const ticket = db.get(
+    `SELECT t.id, t.status, t.assigned_seat_id, t.seat_label, t.roll_number, u.name AS student_name
+     FROM tickets t
+     LEFT JOIN users u ON u.id = t.user_id
+     WHERE t.id = ? AND t.event_id = ?`,
+    [Number(req.params.ticketId), eventId]
+  );
+  if (!ticket) return res.status(404).json({ error: 'Ticket record not found.' });
+  if (ticket.status !== 'checked_in' && ticket.status !== 'cancelled') {
+    return res.status(400).json({ error: 'Only checked-in or cancelled attendees can be removed here.' });
+  }
+
+  db.transaction((tx) => {
+    if (ticket.assigned_seat_id) {
+      tx.run(`UPDATE event_seats SET status = 'available' WHERE id = ? AND event_id = ?`, [
+        ticket.assigned_seat_id,
+        eventId,
+      ]);
+    }
+    tx.run('DELETE FROM tickets WHERE id = ? AND event_id = ?', [ticket.id, eventId]);
+    if (ticket.status === 'checked_in') {
+      tx.run(
+        `INSERT INTO corrections_log (correction_type, related_item, note, created_by)
+         VALUES ('Checked-In Attendee Removed', ?, ?, ?)`,
+        [
+          `${event.title} — ${ticket.roll_number}`,
+          `Removed checked-in attendee ${ticket.student_name || ticket.roll_number}${ticket.seat_label ? ` (freed seat ${ticket.seat_label})` : ''}.`,
+          `${req.auth.role}:${req.auth.email || req.auth.name}`,
+        ]
+      );
+    }
+  });
+
+  const io = req.app.get('io');
+  if (io) {
+    io.to(`event:${eventId}`).emit('event:updated', { eventId, type: 'attendee_removed' });
+    io.emit('events:changed', { eventId, type: 'attendee_removed' });
+  }
+
+  res.json({
+    ok: true,
+    message: `Removed ${ticket.status === 'checked_in' ? 'checked-in attendee' : 'cancelled record'} ${ticket.student_name || ticket.roll_number}${ticket.seat_label ? ` (freed seat ${ticket.seat_label})` : ''}.`,
+  });
+});
+
 module.exports = router;

@@ -794,6 +794,20 @@
     </div>
   </div>
 
+  <!-- MODAL: Super Admin Event Attendees & Checked-In Manager -->
+  <div id="admin-attendees-modal" class="modal-backdrop">
+    <div class="modal" style="max-width:860px;max-height:88vh;overflow-y:auto;">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <h3 id="adm-att-modal-title" style="margin:0;">Event Attendees</h3>
+        <button type="button" id="close-adm-att-modal" class="sa-btn sa-btn-sm">Close</button>
+      </div>
+      <p class="muted" style="font-size:0.82rem;margin-top:0;">
+        Super Admin can remove checked-in attendees (frees their seat back to available).
+      </p>
+      <div id="adm-att-modal-body" class="sa-table-wrap"></div>
+    </div>
+  </div>
+
   <!-- MODAL: Super Admin Email Change -->
   <div id="change-email-modal" class="modal-backdrop">
     <div class="modal" style="max-width:440px;">

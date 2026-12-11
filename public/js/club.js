@@ -772,8 +772,8 @@
                   <td style="font-size:0.78rem;">${escapeHtml(t.booked_at || '—')}</td>
                   <td style="font-size:0.78rem;">${escapeHtml(t.checked_in_at || '—')}</td>
                   <td>${
-                    t.status === 'cancelled'
-                      ? `<button type="button" class="btn btn-danger btn-sm" data-del-cancelled-ticket="${t.id}">Remove</button>`
+                    t.status === 'cancelled' || t.status === 'checked_in'
+                      ? `<button type="button" class="btn btn-danger btn-sm" data-del-ticket="${t.id}" data-status="${escapeHtml(t.status)}" data-name="${escapeHtml(t.attendee_name)}" data-roll="${escapeHtml(t.roll_number)}" data-seat="${escapeHtml(t.seat_label || '')}">Remove</button>`
                       : '<span class="muted">—</span>'
                   }</td>
                 </tr>`
@@ -783,13 +783,18 @@
         </table>`
       : `<div style="padding:18px;" class="muted">${activeEventTickets.length ? 'No students match your search/filter.' : 'No bookings yet for this event.'}</div>`;
 
-    attTable.querySelectorAll('[data-del-cancelled-ticket]').forEach((btn) => {
+    attTable.querySelectorAll('[data-del-ticket]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         if (!activeEventId) return;
+        const isCheckedIn = btn.dataset.status === 'checked_in';
+        if (isCheckedIn) {
+          const seatMsg = btn.dataset.seat ? ` Their assigned seat (${btn.dataset.seat}) will be freed back to available.` : '';
+          if (!confirm(`Remove checked-in attendee ${btn.dataset.name} (${btn.dataset.roll})?${seatMsg}`)) return;
+        }
         btn.disabled = true;
         try {
-          await api(`/api/club/events/${activeEventId}/tickets/${btn.dataset.delCancelledTicket}`, { method: 'DELETE' });
-          showToast('Cancelled ticket record removed.', 'success');
+          const res = await api(`/api/club/events/${activeEventId}/tickets/${btn.dataset.delTicket}`, { method: 'DELETE' });
+          showToast(res.message || 'Record removed.', 'success');
           await loadEventDashboard(activeEventId);
         } catch (err) {
           showToast(err.message || 'Failed to remove record.', 'error');

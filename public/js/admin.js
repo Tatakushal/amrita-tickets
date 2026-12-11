@@ -409,6 +409,72 @@
     document.getElementById('admin-event-detail-modal').classList.remove('open');
   });
 
+  const admAttModal = document.getElementById('admin-attendees-modal');
+  document.getElementById('close-adm-att-modal')?.addEventListener('click', () => admAttModal?.classList.remove('open'));
+  admAttModal?.addEventListener('click', (e) => {
+    if (e.target === admAttModal) admAttModal.classList.remove('open');
+  });
+
+  async function openAdminAttendeesModal(eventId) {
+    const titleEl = document.getElementById('adm-att-modal-title');
+    const bodyEl = document.getElementById('adm-att-modal-body');
+    if (!admAttModal || !bodyEl) return;
+    titleEl.textContent = 'Loading Attendees...';
+    bodyEl.innerHTML = '<div class="muted" style="padding:14px;">Loading event attendees...</div>';
+    admAttModal.classList.add('open');
+    try {
+      const { event, tickets } = await api(`/api/council/events/${eventId}/tickets`);
+      titleEl.textContent = `Attendees — ${event.title}`;
+      if (!tickets.length) {
+        bodyEl.innerHTML = '<div class="muted" style="padding:14px;">No registrations yet for this event.</div>';
+        return;
+      }
+      bodyEl.innerHTML = `
+        <table>
+          <thead><tr><th>#</th><th>Name</th><th>Roll No</th><th>Dept/Sec/Yr</th><th>Seat</th><th>Status</th><th>Checked In</th><th>Action</th></tr></thead>
+          <tbody>
+            ${tickets
+              .map(
+                (t, i) => `
+                <tr>
+                  <td class="muted">${i + 1}</td>
+                  <td><strong>${escapeHtml(t.student_name)}</strong><br /><span class="muted" style="font-size:0.76rem;">${escapeHtml(t.email)}</span></td>
+                  <td><code>${escapeHtml(t.roll_number)}</code></td>
+                  <td style="font-size:0.8rem;">${escapeHtml(t.department || '—')} / ${escapeHtml(t.section || '—')} / ${escapeHtml(t.year || '—')}</td>
+                  <td><strong>${escapeHtml(t.seat_label || '—')}</strong></td>
+                  <td><span class="pill ${t.status === 'checked_in' ? 'pill-success' : t.status === 'cancelled' ? 'pill-danger' : 'pill-warning'}">${escapeHtml(t.status)}</span></td>
+                  <td style="font-size:0.78rem;">${escapeHtml(t.checked_in_at || '—')}</td>
+                  <td>${
+                    t.status === 'checked_in' || t.status === 'cancelled'
+                      ? `<button type="button" class="btn btn-danger btn-sm btn-adm-rm-att" data-tid="${t.id}" data-status="${escapeHtml(t.status)}" data-name="${escapeHtml(t.student_name)}" data-roll="${escapeHtml(t.roll_number)}" data-seat="${escapeHtml(t.seat_label || '')}">Remove</button>`
+                      : '<span class="muted">—</span>'
+                  }</td>
+                </tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>`;
+      bodyEl.querySelectorAll('.btn-adm-rm-att').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const seatNote = btn.dataset.seat ? ` Seat ${btn.dataset.seat} will be freed.` : '';
+          if (btn.dataset.status === 'checked_in' && !confirm(`Remove checked-in attendee ${btn.dataset.name} (${btn.dataset.roll})?${seatNote}`)) return;
+          btn.disabled = true;
+          try {
+            const res = await api(`/api/council/events/${eventId}/tickets/${btn.dataset.tid}`, { method: 'DELETE' });
+            showToast(res.message || 'Attendee removed.', 'success');
+            await openAdminAttendeesModal(eventId);
+            await Promise.all([loadEvents(), loadAnalytics()]);
+          } catch (err) {
+            showToast(err.message || 'Failed to remove attendee.', 'error');
+            btn.disabled = false;
+          }
+        });
+      });
+    } catch (err) {
+      bodyEl.innerHTML = `<div class="muted" style="padding:14px;color:var(--danger);">${escapeHtml(err.message || 'Failed to load attendees.')}</div>`;
+    }
+  }
+
   async function submitAdminEventDecision(decision) {
     if (!activeReviewEventId) return;
     const note = document.getElementById('adm-ev-review-note').value.trim();
@@ -517,6 +583,7 @@
                 </td>
                 <td class="flex-gap">
                   <button type="button" class="btn btn-secondary btn-sm btn-view-ev-detail" data-id="${ev.id}">Details &amp; Review</button>
+                  <button type="button" class="btn btn-secondary btn-sm btn-view-ev-att" data-id="${ev.id}">Attendees</button>
                   <button class="btn btn-primary btn-sm btn-save-ev">Apply</button>
                   <button type="button" class="btn btn-danger btn-sm btn-del-ev" data-id="${ev.id}" data-title="${escapeHtml(ev.title)}" data-booked="${ev.booked_count || 0}">Remove</button>
                 </td>
@@ -529,6 +596,10 @@
 
     document.querySelectorAll('.btn-view-ev-detail').forEach((btn) => {
       btn.addEventListener('click', () => openAdminEventDetailModal(Number(btn.dataset.id)));
+    });
+
+    el.querySelectorAll('.btn-view-ev-att').forEach((btn) => {
+      btn.addEventListener('click', () => openAdminAttendeesModal(Number(btn.dataset.id)));
     });
 
     el.querySelectorAll('.btn-del-ev').forEach((btn) => {
