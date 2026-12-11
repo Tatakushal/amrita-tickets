@@ -796,6 +796,48 @@ router.patch('/events/:id', (req, res) => {
 });
 
 /**
+ * DELETE /api/club/events/:id
+ * Permanently removes an event owned by this club and notifies Super Admin.
+ */
+router.delete('/events/:id', (req, res) => {
+  const event = getOwnedEvent(req.auth.id, req.params.id);
+  if (!event) return res.status(404).json({ error: 'Event not found.' });
+
+  const club = db.get('SELECT name FROM clubs WHERE id = ?', [req.auth.id]);
+  const clubName = club?.name || req.auth.name || 'Club';
+  const bookedCount =
+    db.get(`SELECT COUNT(*) AS cnt FROM tickets WHERE event_id = ? AND status != 'cancelled'`, [event.id])?.cnt || 0;
+
+  db.run('DELETE FROM events WHERE id = ? AND club_id = ?', [event.id, req.auth.id]);
+
+  const notifTitle = `Event Removed: ${event.title}`;
+  const notifMsg = `${clubName} permanently removed "${event.title}" (${event.event_date}${bookedCount > 0 ? `, ${bookedCount} active ticket(s)` : ''}).`;
+  const nRes = db.run(
+    `INSERT INTO admin_notifications (type, title, message, club_id, event_id) VALUES ('event_deleted', ?, ?, ?, ?)`,
+    [notifTitle, notifMsg, req.auth.id, event.id]
+  );
+
+  const io = req.app.get('io');
+  if (io) {
+    io.emit('events:changed', { eventId: event.id, type: 'deleted' });
+    io.emit('admin:notification', {
+      id: nRes.lastInsertRowid,
+      type: 'event_deleted',
+      title: notifTitle,
+      message: notifMsg,
+      club_id: req.auth.id,
+      event_id: event.id,
+      created_at: new Date().toISOString(),
+    });
+  }
+
+  res.json({
+    ok: true,
+    message: `Removed event "${event.title}" and notified Super Admin.`,
+  });
+});
+
+/**
  * PATCH /api/club/events/:id/seating
  * Allows a club to update the seating plan (policy, allocation mode, seat zones, or disabled seats)
  * even after an event is posted/published. Already booked/checked-in seats are strictly protected.

@@ -448,6 +448,7 @@
                     <button class="btn btn-primary btn-sm" data-open-dash="${ev.id}">Dashboard</button>
                     <button class="btn btn-secondary btn-sm" data-open-review="${ev.id}">Calendar Photos</button>
                     <a href="/scanner.html?event_id=${ev.id}" class="btn btn-secondary btn-sm">Scan</a>
+                    <button type="button" class="btn btn-danger btn-sm" data-del-club-ev="${ev.id}" data-title="${escapeHtml(ev.title)}" data-booked="${ev.booked_count || 0}">Remove</button>
                   </div>
                 </td>
               </tr>`
@@ -464,6 +465,31 @@
       btn.addEventListener('click', () => {
         activeEventId = Number(btn.dataset.openReview);
         document.getElementById('club-review-modal')?.classList.add('open');
+      });
+    });
+    container.querySelectorAll('[data-del-club-ev]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const evId = Number(btn.dataset.delClubEv);
+        const title = btn.dataset.title || 'this event';
+        const booked = Number(btn.dataset.booked || 0);
+        const msg = booked > 0
+          ? `Permanently remove "${title}"?\n\nThis will delete ${booked} active student booking(s), seat assignments, and scanner accounts, and notify Super Admin. This cannot be undone.`
+          : `Permanently remove "${title}"?\n\nSuper Admin will be notified. This cannot be undone.`;
+        if (!confirm(msg)) return;
+        btn.disabled = true;
+        try {
+          const res = await api(`/api/club/events/${evId}`, { method: 'DELETE' });
+          showToast(res.message || `Removed "${title}".`, 'success');
+          if (activeEventId === evId) {
+            activeEventId = null;
+            activeEventData = null;
+            dashSection.classList.add('hidden');
+          }
+          await loadClubEvents();
+        } catch (err) {
+          showToast(err.message || 'Failed to remove event.', 'error');
+          btn.disabled = false;
+        }
       });
     });
   }

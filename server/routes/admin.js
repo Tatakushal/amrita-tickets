@@ -613,6 +613,31 @@ router.patch('/events/:id', (req, res) => {
 });
 
 /**
+ * DELETE /api/admin/events/:id
+ * Permanently removes an event along with its seats, tickets, check-ins, organizers, scanners, and reviews.
+ */
+router.delete('/events/:id', (req, res) => {
+  const eventId = Number(req.params.id);
+  const event = db.get('SELECT id, title FROM events WHERE id = ?', [eventId]);
+  if (!event) return res.status(404).json({ error: 'Event not found.' });
+
+  const bookedCount =
+    db.get(`SELECT COUNT(*) AS cnt FROM tickets WHERE event_id = ? AND status != 'cancelled'`, [eventId])?.cnt || 0;
+
+  db.run('DELETE FROM events WHERE id = ?', [eventId]);
+
+  const io = req.app.get('io');
+  if (io) {
+    io.emit('events:changed', { eventId, type: 'deleted' });
+  }
+
+  res.json({
+    ok: true,
+    message: `Removed event "${event.title}"${bookedCount > 0 ? ` (${bookedCount} ticket(s) cleared)` : ''}.`,
+  });
+});
+
+/**
  * GET /api/admin/settings & PUT /api/admin/settings
  * Live configuration for college branding, roll number regex, email domain, and policies.
  */

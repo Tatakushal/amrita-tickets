@@ -518,6 +518,7 @@
                 <td class="flex-gap">
                   <button type="button" class="btn btn-secondary btn-sm btn-view-ev-detail" data-id="${ev.id}">Details &amp; Review</button>
                   <button class="btn btn-primary btn-sm btn-save-ev">Apply</button>
+                  <button type="button" class="btn btn-danger btn-sm btn-del-ev" data-id="${ev.id}" data-title="${escapeHtml(ev.title)}" data-booked="${ev.booked_count || 0}">Remove</button>
                 </td>
               </tr>`
             )
@@ -528,6 +529,26 @@
 
     document.querySelectorAll('.btn-view-ev-detail').forEach((btn) => {
       btn.addEventListener('click', () => openAdminEventDetailModal(Number(btn.dataset.id)));
+    });
+
+    el.querySelectorAll('.btn-del-ev').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const title = btn.dataset.title || 'this event';
+        const booked = Number(btn.dataset.booked || 0);
+        const msg = booked > 0
+          ? `Permanently remove "${title}"?\n\nThis will also delete ${booked} active student ticket(s), seat assignments, check-in logs, and scanners. This cannot be undone.`
+          : `Permanently remove "${title}"?\n\nThis cannot be undone.`;
+        if (!confirm(msg)) return;
+        btn.disabled = true;
+        try {
+          const res = await api(`/api/admin/events/${btn.dataset.id}`, { method: 'DELETE' });
+          showToast(res.message || `Removed "${title}".`, 'success');
+          await Promise.all([loadEvents(), loadAnalytics()]);
+        } catch (err) {
+          showToast(err.message || 'Failed to remove event.', 'error');
+          btn.disabled = false;
+        }
+      });
     });
 
     el.querySelectorAll('.btn-save-ev').forEach((btn) => {
