@@ -486,10 +486,16 @@
                   Create dedicated volunteer logins locked strictly to this event.
                 </p>
                 <form id="create-scanner-form" style="margin-bottom:12px;">
+                  <div class="form-group" style="margin-bottom:8px;">
+                    <label style="font-size:0.78rem;">Assign from Club Member (Optional — auto-fills name &amp; username)</label>
+                    <select id="scanner-member-pick">
+                      <option value="">-- Or type a custom Gate Scanner below --</option>
+                    </select>
+                  </div>
                   <div class="form-row">
-                    <input name="name" required placeholder="Gate Name (e.g. Gate A)" />
-                    <input name="username" required placeholder="username" />
-                    <input name="password" required placeholder="PIN/Pass" />
+                    <input id="scanner-name-input" name="name" required placeholder="Gate Name / Member Name" />
+                    <input id="scanner-user-input" name="username" required placeholder="username" />
+                    <input id="scanner-pass-input" name="password" required placeholder="PIN/Pass (min 4)" />
                   </div>
                   <button type="submit" class="btn btn-primary btn-sm" style="margin-top:8px;">+ Add Event Scanner</button>
                 </form>

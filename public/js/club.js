@@ -22,6 +22,7 @@
   let createSeatOverrides = {}; // seatId -> { status, zone }
   let activeCreateBrush = 'disabled';
   let cachedClubMembers = [];
+  let cachedClubEvents = [];
 
   async function checkSession() {
     const { authenticated, user } = await api('/api/auth/me');
@@ -331,6 +332,19 @@
       if (members.length >= 2) passTo.selectedIndex = 1;
     }
 
+    // Populate "Assign from Club Member" dropdown in Event Door Scanner card
+    const scanPick = document.getElementById('scanner-member-pick');
+    if (scanPick) {
+      scanPick.innerHTML =
+        '<option value="">-- Pick a Club Member or type custom Gate Scanner --</option>' +
+        members
+          .map(
+            (m) =>
+              `<option value="${m.id}" data-name="${escapeHtml(m.name)}" data-roll="${escapeHtml(m.roll_number || '')}" data-email="${escapeHtml(m.email || '')}">${escapeHtml(m.name)} (${escapeHtml(m.designation)})</option>`
+          )
+          .join('');
+    }
+
     const el = document.getElementById('club-members-table');
     if (!members.length) {
       el.innerHTML = '<div style="padding:18px;" class="muted">No club members added yet. Add your office bearers &amp; coordinators above.</div>';
@@ -354,10 +368,7 @@
                 <td><span class="pill ${m.can_login ? 'pill-success' : 'pill-muted'}">${m.can_login ? 'Login Active' : 'Roster Only'}</span></td>
                 <td>
                   <div class="flex-gap">
-                    <button class="btn btn-secondary btn-sm" data-set-member-pass="${m.id}" data-member-name="${escapeHtml(m.name)}">
-                      ${m.can_login ? 'Reset Pass' : 'Enable Login'}
-                    </button>
-                    ${m.can_login ? `<button class="btn btn-secondary btn-sm" data-revoke-member="${m.id}">Disable Login</button>` : ''}
+                    <button class="btn btn-primary btn-sm" data-member-scanner="${m.id}" data-member-name="${escapeHtml(m.name)}" data-member-roll="${escapeHtml(m.roll_number || '')}" data-member-email="${escapeHtml(m.email || '')}">+ Door Scanner</button>
                     <button class="btn btn-danger btn-sm" data-del-member="${m.id}">Remove</button>
                   </div>
                 </td>
@@ -396,6 +407,56 @@
       });
     });
 
+    el.querySelectorAll('[data-member-scanner]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const events = cachedClubEvents || [];
+        if (!events.length) {
+          showToast('Create an event first before assigning a Door Scanner.', 'error');
+          return;
+        }
+        let targetEv = events[0];
+        if (events.length > 1) {
+          const listStr = events.map((ev, i) => `${i + 1}. ${ev.title} (${ev.event_date})`).join('\n');
+          const choice = prompt(`Assign ${btn.dataset.memberName} as Door Scanner for which event?\n\n${listStr}\n\nEnter event number (1-${events.length}):`, '1');
+          if (!choice) return;
+          const idx = Number(choice) - 1;
+          if (!Number.isInteger(idx) || idx < 0 || idx >= events.length) {
+            showToast('Invalid event selection.', 'error');
+            return;
+          }
+          targetEv = events[idx];
+        }
+
+        const rawBase = (btn.dataset.memberRoll || btn.dataset.memberEmail.split('@')[0] || btn.dataset.memberName || 'scanner')
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '')
+          .slice(0, 18);
+        const suggestedUser = `${rawBase || 'gate'}_ev${targetEv.id}`;
+        const username = prompt(`Door Scanner username for ${btn.dataset.memberName} (${targetEv.title}):`, suggestedUser);
+        if (!username || !username.trim()) return;
+        const password = prompt(`Set Door Scanner PIN / Password (min 4 chars) for ${btn.dataset.memberName}:`);
+        if (!password || password.length < 4) {
+          showToast('Scanner PIN/Password must be at least 4 characters.', 'error');
+          return;
+        }
+        try {
+          await api(`/api/club/events/${targetEv.id}/scanners`, {
+            method: 'POST',
+            body: {
+              name: `${btn.dataset.memberName} (Door Scanner)`,
+              username: username.trim(),
+              password,
+            },
+          });
+          showToast(`Door Scanner created for ${btn.dataset.memberName}! Username: ${username.trim()}`, 'success');
+          if (activeEventId === targetEv.id) await loadEventDashboard(activeEventId);
+          await loadClubEvents();
+        } catch (err) {
+          showToast(err.message || 'Failed to create Door Scanner.', 'error');
+        }
+      });
+    });
+
     el.querySelectorAll('[data-del-member]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         if (!confirm('Remove this member from the club?')) return;
@@ -408,6 +469,7 @@
 
   async function loadClubEvents() {
     const { events } = await api('/api/club/events');
+    cachedClubEvents = events || [];
     const container = document.getElementById('club-events-list');
 
     if (!events.length) {
@@ -997,6 +1059,22 @@
     } catch (err) {
       showToast(err.message, 'error');
     }
+  });
+
+  document.getElementById('scanner-member-pick')?.addEventListener('change', (e) => {
+    const opt = e.target.selectedOptions[0];
+    if (!opt || !opt.value) return;
+    const mName = opt.dataset.name || '';
+    const rawBase = (opt.dataset.roll || (opt.dataset.email || '').split('@')[0] || mName)
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '')
+      .slice(0, 18);
+    const nameIn = document.getElementById('scanner-name-input');
+    const userIn = document.getElementById('scanner-user-input');
+    const passIn = document.getElementById('scanner-pass-input');
+    if (nameIn) nameIn.value = `${mName} (Door Scanner)`;
+    if (userIn) userIn.value = `${rawBase || 'gate'}_ev${activeEventId || ''}`;
+    if (passIn) passIn.focus();
   });
 
   document.getElementById('create-scanner-form').addEventListener('submit', async (e) => {
