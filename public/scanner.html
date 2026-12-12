@@ -93,10 +93,17 @@
           <div id="scan-feedback" class="scan-result hidden"></div>
         </div>
 
-        <!-- Recent Scans -->
+        <!-- Recent Scans & Full Checked-In List -->
         <div class="card">
-          <h3 style="margin-top:0;">Recent Scans</h3>
+          <div class="flex-between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <div class="tabs" style="margin:0;border:none;padding:0;">
+              <button type="button" class="tab-btn scanner-list-tab active" data-list-tab="recent">Recent Scans</button>
+              <button type="button" class="tab-btn scanner-list-tab" data-list-tab="checkedin">Checked-In List (<span id="scanner-checkedin-count">0</span>)</button>
+            </div>
+            <input id="scanner-checkedin-search" type="search" class="hidden" placeholder="Search name, roll, seat..." style="width:190px;min-height:34px;padding:4px 10px;font-size:0.82rem;" />
+          </div>
           <div id="recent-scans-list" class="muted" style="font-size:0.86rem;">Waiting for first scan...</div>
+          <div id="checkedin-full-list" class="table-wrap hidden" style="max-height:420px;overflow-y:auto;"></div>
         </div>
       </div>
     </section>

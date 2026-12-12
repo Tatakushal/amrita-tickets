@@ -630,6 +630,12 @@
               <a id="dash-table-csv-link" href="#" class="btn btn-primary btn-sm">Download CSV</a>
             </div>
           </div>
+          <div class="flex-gap" id="dash-quick-status-tabs" style="margin-bottom:12px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm dash-status-pill" data-status-pill="all">All (<span id="pill-cnt-all">0</span>)</button>
+            <button type="button" class="btn btn-secondary btn-sm dash-status-pill" data-status-pill="checked_in">Checked In (<span id="pill-cnt-checkedin">0</span>)</button>
+            <button type="button" class="btn btn-secondary btn-sm dash-status-pill" data-status-pill="booked">Pending Scan (<span id="pill-cnt-booked">0</span>)</button>
+            <button type="button" class="btn btn-secondary btn-sm dash-status-pill" data-status-pill="cancelled">Cancelled (<span id="pill-cnt-cancelled">0</span>)</button>
+          </div>
           <div id="dash-attendees-table" class="table-wrap"></div>
         </div>
       </div>

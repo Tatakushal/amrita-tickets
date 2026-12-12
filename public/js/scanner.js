@@ -17,6 +17,7 @@
   let socket = null;
   let refreshTimer = null;
   let pollTimer = null;
+  let cachedCheckedInList = [];
 
   function ensureLivePolling() {
     if (pollTimer) return;
@@ -137,7 +138,57 @@
           )
           .join('')
       : '<div class="muted">No scans yet for this event.</div>';
+
+    cachedCheckedInList = data.checkedInList || [];
+    const cntEl = document.getElementById('scanner-checkedin-count');
+    if (cntEl) cntEl.textContent = String(cachedCheckedInList.length);
+    renderScannerCheckedInList();
   }
+
+  function renderScannerCheckedInList() {
+    const box = document.getElementById('checkedin-full-list');
+    if (!box) return;
+    const q = (document.getElementById('scanner-checkedin-search')?.value || '').trim().toLowerCase();
+    const list = cachedCheckedInList.filter((c) => {
+      if (!q) return true;
+      return [c.attendee_name, c.roll_number, c.seat_label, c.department, c.section, c.year]
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+    box.innerHTML = list.length
+      ? `<table>
+          <thead><tr><th>#</th><th>Student</th><th>Roll No</th><th>Dept/Sec/Yr</th><th>Seat</th><th>Time</th></tr></thead>
+          <tbody>
+            ${list
+              .map(
+                (c, i) => `
+                <tr>
+                  <td class="muted">${i + 1}</td>
+                  <td><strong>${escapeHtml(c.attendee_name)}</strong></td>
+                  <td><code>${escapeHtml(c.roll_number)}</code></td>
+                  <td style="font-size:0.78rem;">${escapeHtml(c.department || '-')} / ${escapeHtml(c.section || '-')} / ${escapeHtml(c.year || '-')}</td>
+                  <td><span class="pill pill-success">${escapeHtml(c.seat_label || 'General')}</span></td>
+                  <td style="font-size:0.76rem;">${escapeHtml(c.checked_in_at || '—')}</td>
+                </tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>`
+      : `<div class="muted" style="padding:14px;">${cachedCheckedInList.length ? 'No checked-in student matches your search.' : 'No students checked in yet.'}</div>`;
+  }
+
+  document.querySelectorAll('.scanner-list-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.scanner-list-tab').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const showFull = btn.dataset.listTab === 'checkedin';
+      document.getElementById('recent-scans-list')?.classList.toggle('hidden', showFull);
+      document.getElementById('checkedin-full-list')?.classList.toggle('hidden', !showFull);
+      document.getElementById('scanner-checkedin-search')?.classList.toggle('hidden', !showFull);
+    });
+  });
+  document.getElementById('scanner-checkedin-search')?.addEventListener('input', renderScannerCheckedInList);
 
   function showFeedback(status, message, attendee) {
     feedbackEl.className = `scan-result ${status}`;

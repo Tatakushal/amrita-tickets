@@ -765,6 +765,18 @@
     }
 
     const cancelledCount = activeEventTickets.filter((t) => t.status === 'cancelled').length;
+    const checkedInCount = activeEventTickets.filter((t) => t.status === 'checked_in').length;
+    const bookedOnlyCount = activeEventTickets.filter((t) => t.status === 'booked').length;
+    const setTxt = (id, val) => { const n = document.getElementById(id); if (n) n.textContent = String(val); };
+    setTxt('pill-cnt-all', activeEventTickets.length);
+    setTxt('pill-cnt-checkedin', checkedInCount);
+    setTxt('pill-cnt-booked', bookedOnlyCount);
+    setTxt('pill-cnt-cancelled', cancelledCount);
+    document.querySelectorAll('.dash-status-pill').forEach((p) => {
+      const isActive = p.dataset.statusPill === statusFilter;
+      p.className = `btn ${isActive ? 'btn-primary' : 'btn-secondary'} btn-sm dash-status-pill`;
+    });
+
     const clearBtn = document.getElementById('btn-clear-cancelled-tickets');
     if (clearBtn) {
       clearBtn.classList.toggle('hidden', cancelledCount === 0);
@@ -862,6 +874,13 @@
   document.getElementById('dash-attendee-sort')?.addEventListener('change', renderAttendeesTable);
   document.getElementById('dash-attendee-dept')?.addEventListener('change', renderAttendeesTable);
   document.getElementById('dash-attendee-status')?.addEventListener('change', renderAttendeesTable);
+  document.querySelectorAll('.dash-status-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sel = document.getElementById('dash-attendee-status');
+      if (sel) sel.value = btn.dataset.statusPill || 'all';
+      renderAttendeesTable();
+    });
+  });
 
   function renderDashSeatMap() {
     if (!activeEventData) return;

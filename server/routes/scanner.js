@@ -86,6 +86,16 @@ router.get('/context', (req, res) => {
     [event.id]
   );
 
+  const checkedInList = db.all(
+    `SELECT t.id, t.roll_number, t.seat_label, t.checked_in_at, t.gender,
+            u.name AS attendee_name, u.department, u.section, u.year
+     FROM tickets t
+     JOIN users u ON u.id = t.user_id
+     WHERE t.event_id = ? AND t.status = 'checked_in'
+     ORDER BY t.checked_in_at DESC, t.id DESC`,
+    [event.id]
+  );
+
   res.json({
     event,
     stats: {
@@ -96,6 +106,7 @@ router.get('/context', (req, res) => {
       rechecks: recheckCount,
     },
     recentScans,
+    checkedInList,
   });
 });
 
