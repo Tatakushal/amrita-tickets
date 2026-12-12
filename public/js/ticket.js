@@ -18,6 +18,8 @@
     const isCheckedIn = ticket.status === 'checked_in';
     const isCancelled = ticket.status === 'cancelled';
     const isNoSeating = ticket.requires_seating === 0;
+    const isRecheckActive = Boolean(ticket.recheck_mode);
+    const lockQr = (isCheckedIn && !isRecheckActive) || isCancelled;
 
     let seatBanner = '';
     if (isCheckedIn && isNoSeating) {
@@ -83,9 +85,25 @@
 
       ${seatBanner}
 
-      <div style="background:#fff;border-radius:14px;padding:18px;text-align:center;margin-bottom:16px;">
-        <img src="${qrDataUrl}" alt="Ticket QR Code" style="width:220px;max-width:100%;height:auto;display:block;margin:0 auto;" />
-        <div style="margin-top:10px;font-family:monospace;font-size:0.82rem;color:#0f172a;font-weight:800;word-break:break-all;">
+      <div style="background:#fff;border-radius:14px;padding:18px;text-align:center;margin-bottom:16px;position:relative;overflow:hidden;border:1.5px solid var(--border);">
+        <div style="position:relative;display:inline-block;max-width:100%;">
+          <img src="${qrDataUrl}" alt="Ticket QR Code" style="width:220px;max-width:100%;height:auto;display:block;margin:0 auto;${lockQr ? 'filter:blur(9px) grayscale(1);opacity:0.25;pointer-events:none;user-select:none;' : ''}" />
+          ${
+            lockQr
+              ? `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;">
+                   <div style="padding:8px 18px;border:3.5px solid ${isCancelled ? '#b91c1c' : '#15803d'};border-radius:10px;background:rgba(255,255,255,0.96);color:${isCancelled ? '#b91c1c' : '#15803d'};font-size:1.35rem;font-weight:900;letter-spacing:0.12em;transform:rotate(-10deg);box-shadow:0 4px 14px rgba(0,0,0,0.12);">
+                     ${isCancelled ? '&#10005; CANCELLED' : '&#10003; SCANNED'}
+                   </div>
+                   <div style="margin-top:12px;font-size:0.78rem;font-weight:700;color:${isCancelled ? '#991b1b' : '#166534'};background:rgba(255,255,255,0.92);padding:3px 10px;border-radius:999px;">
+                     ${isCancelled ? 'Ticket Cancelled — Unscannable' : 'Checked In — QR Locked & Unscannable'}
+                   </div>
+                 </div>`
+              : isCheckedIn && isRecheckActive
+              ? `<div style="margin-top:8px;"><span class="pill pill-info">Re-Check Window Active — Ready to Re-Scan</span></div>`
+              : ''
+          }
+        </div>
+        <div style="margin-top:10px;font-family:monospace;font-size:0.82rem;color:#0f172a;font-weight:800;word-break:break-all;${lockQr ? 'opacity:0.45;text-decoration:line-through;' : ''}">
           ${escapeHtml(ticket.qr_token)}
         </div>
       </div>
