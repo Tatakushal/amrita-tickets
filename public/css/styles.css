@@ -1551,11 +1551,15 @@ html, body { overflow-x: clip; }
   .seat-aisle { width: 12px; }
   .row-label { width: 20px; font-size: 0.66rem; }
   .table-wrap { overflow-x: auto; max-width: 100%; }
+  .seat-map-wrapper { max-width: 100%; overflow-x: auto; padding-bottom: 8px; }
+  #qr-reader, #qr-reader video { width: 100% !important; max-width: 100% !important; height: auto !important; }
   th, td { padding: 9px 10px; font-size: 0.8rem; }
+  td .flex-gap { flex-wrap: nowrap; }
+  td .btn-sm { white-space: nowrap; flex-shrink: 0; }
   input, select, textarea { font-size: 16px; min-height: 44px; }
   .btn { min-height: 42px; }
   .btn-sm { min-height: 36px; }
-  #toast-container { right: 12px; left: 12px; bottom: 72px; max-width: none; }
+  #toast-container { top: 12px; right: 12px; left: 12px; bottom: auto; max-width: none; }
 }
 
 /* Narrow phone layout (<= 540px) */

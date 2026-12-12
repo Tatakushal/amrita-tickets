@@ -629,8 +629,23 @@ body.sa-body .cal-chip.hackathon { background: #e8f6ef; color: #145942; border-c
 }
 
 @media (max-width: 640px) {
+  .sa-auth-shell {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 18px 14px 90px;
+  }
+  .sa-auth-card {
+    padding: 22px 18px;
+    border-radius: 14px;
+    box-shadow: 4px 4px 0px var(--ed-rose);
+    max-width: 100%;
+  }
+  .cc-header-top { padding: 10px 12px; gap: 10px; }
+  .cc-header-actions { width: 100%; gap: 6px; }
+  .cc-portal-link { font-size: 0.78rem; padding: 5px 9px; }
   .sa-page-head { flex-direction: column; align-items: flex-start; gap: 10px; }
-  .sa-card { padding: 16px; }
+  .sa-card { padding: 14px; }
   .sa-card .flex-between { flex-wrap: wrap; gap: 10px; }
   .sa-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
