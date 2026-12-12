@@ -444,11 +444,7 @@
                   <td><strong>${escapeHtml(t.seat_label || '—')}</strong></td>
                   <td><span class="pill ${t.status === 'checked_in' ? 'pill-success' : t.status === 'cancelled' ? 'pill-danger' : 'pill-warning'}">${escapeHtml(t.status)}</span></td>
                   <td style="font-size:0.78rem;">${escapeHtml(t.checked_in_at || '—')}</td>
-                  <td>${
-                    t.status === 'checked_in' || t.status === 'cancelled'
-                      ? `<button type="button" class="btn btn-danger btn-sm btn-adm-rm-att" data-tid="${t.id}" data-status="${escapeHtml(t.status)}" data-name="${escapeHtml(t.student_name)}" data-roll="${escapeHtml(t.roll_number)}" data-seat="${escapeHtml(t.seat_label || '')}">Remove</button>`
-                      : '<span class="muted">—</span>'
-                  }</td>
+                  <td><button type="button" class="btn btn-danger btn-sm btn-adm-rm-att" data-tid="${t.id}" data-status="${escapeHtml(t.status)}" data-name="${escapeHtml(t.student_name)}" data-roll="${escapeHtml(t.roll_number)}" data-seat="${escapeHtml(t.seat_label || '')}">Remove</button></td>
                 </tr>`
               )
               .join('')}
@@ -456,11 +452,11 @@
         </table>`;
       bodyEl.querySelectorAll('.btn-adm-rm-att').forEach((btn) => {
         btn.addEventListener('click', async () => {
-          const seatNote = btn.dataset.seat ? ` Seat ${btn.dataset.seat} will be freed.` : '';
-          if (btn.dataset.status === 'checked_in' && !confirm(`Remove checked-in attendee ${btn.dataset.name} (${btn.dataset.roll})?${seatNote}`)) return;
+          const seatNote = btn.dataset.seat ? ` Seat ${btn.dataset.seat} will be freed.` : ' Their spot will be freed back to available capacity.';
+          if (btn.dataset.status !== 'cancelled' && !confirm(`Remove ${btn.dataset.status} attendee ${btn.dataset.name} (${btn.dataset.roll})?${seatNote}`)) return;
           btn.disabled = true;
           try {
-            const res = await api(`/api/council/events/${eventId}/tickets/${btn.dataset.tid}`, { method: 'DELETE' });
+            const res = await api(`/api/admin/events/${eventId}/tickets/${btn.dataset.tid}`, { method: 'DELETE' });
             showToast(res.message || 'Attendee removed.', 'success');
             await openAdminAttendeesModal(eventId);
             await Promise.all([loadEvents(), loadAnalytics()]);

@@ -638,6 +638,57 @@ router.delete('/events/:id', (req, res) => {
 });
 
 /**
+ * DELETE /api/admin/events/:eventId/tickets/:ticketId
+ * Super Admin ONLY: removes any registered (booked), checked-in, or cancelled attendee from an event,
+ * freeing their seat/capacity back to available immediately.
+ */
+router.delete('/events/:eventId/tickets/:ticketId', (req, res) => {
+  const eventId = Number(req.params.eventId);
+  const ticketId = Number(req.params.ticketId);
+  const event = db.get('SELECT id, title FROM events WHERE id = ?', [eventId]);
+  if (!event) return res.status(404).json({ error: 'Event not found.' });
+
+  const ticket = db.get(
+    `SELECT t.id, t.status, t.assigned_seat_id, t.seat_label, t.roll_number, u.name AS student_name
+     FROM tickets t
+     LEFT JOIN users u ON u.id = t.user_id
+     WHERE t.id = ? AND t.event_id = ?`,
+    [ticketId, eventId]
+  );
+  if (!ticket) return res.status(404).json({ error: 'Ticket record not found.' });
+
+  db.transaction((tx) => {
+    if (ticket.assigned_seat_id) {
+      tx.run(`UPDATE event_seats SET status = 'available' WHERE id = ? AND event_id = ?`, [
+        ticket.assigned_seat_id,
+        eventId,
+      ]);
+    }
+    tx.run('DELETE FROM tickets WHERE id = ? AND event_id = ?', [ticket.id, eventId]);
+    tx.run(
+      `INSERT INTO corrections_log (correction_type, related_item, note, created_by)
+       VALUES ('Super Admin Attendee Removed', ?, ?, ?)`,
+      [
+        `${event.title} — ${ticket.roll_number}`,
+        `Removed ${ticket.status} attendee ${ticket.student_name || ticket.roll_number}${ticket.seat_label ? ` (freed seat ${ticket.seat_label})` : ''}.`,
+        req.auth.email || req.auth.name || 'super_admin',
+      ]
+    );
+  });
+
+  const io = req.app.get('io');
+  if (io) {
+    io.to(`event:${eventId}`).emit('event:updated', { eventId, type: 'attendee_removed' });
+    io.emit('events:changed', { eventId, type: 'attendee_removed' });
+  }
+
+  res.json({
+    ok: true,
+    message: `Removed ${ticket.student_name || ticket.roll_number} (${ticket.status})${ticket.seat_label ? ` and freed seat ${ticket.seat_label}` : ''}.`,
+  });
+});
+
+/**
  * GET /api/admin/settings & PUT /api/admin/settings
  * Live configuration for college branding, roll number regex, email domain, and policies.
  */
