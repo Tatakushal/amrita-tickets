@@ -390,6 +390,7 @@
                 <td><span class="pill ${m.can_login ? 'pill-success' : 'pill-muted'}">${m.can_login ? 'Login Active' : 'Roster Only'}</span></td>
                 <td>
                   <div class="flex-gap">
+                    <button class="btn btn-secondary btn-sm" data-edit-member="${m.id}">Edit</button>
                     <button class="btn btn-primary btn-sm" data-member-scanner="${m.id}" data-member-name="${escapeHtml(m.name)}" data-member-roll="${escapeHtml(m.roll_number || '')}" data-member-email="${escapeHtml(m.email || '')}">+ Door Scanner</button>
                     <button class="btn btn-danger btn-sm" data-del-member="${m.id}">Remove</button>
                   </div>
@@ -426,6 +427,21 @@
         });
         showToast('Member portal login disabled.', 'info');
         loadClubMembers();
+      });
+    });
+
+    el.querySelectorAll('[data-edit-member]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mem = cachedClubMembers.find((x) => Number(x.id) === Number(btn.dataset.editMember));
+        if (!mem) return;
+        const modal = document.getElementById('club-edit-member-modal');
+        const form = document.getElementById('club-edit-member-form');
+        if (!modal || !form) return;
+        ['id', 'name', 'designation', 'roll_number', 'department', 'year', 'email', 'phone'].forEach((k) => {
+          const inp = form.querySelector(`[name="${k}"]`);
+          if (inp) inp.value = mem[k] || '';
+        });
+        modal.classList.add('open');
       });
     });
 
@@ -1346,6 +1362,29 @@
       document.getElementById('club-heading').textContent = res.club.name;
     } catch (err) {
       showToast(err.message, 'error');
+    }
+  });
+
+  // Edit Club Member Modal
+  const editMemberModal = document.getElementById('club-edit-member-modal');
+  document.getElementById('close-club-edit-member')?.addEventListener('click', () => {
+    editMemberModal?.classList.remove('open');
+  });
+  editMemberModal?.addEventListener('click', (e) => {
+    if (e.target === editMemberModal) editMemberModal.classList.remove('open');
+  });
+  document.getElementById('club-edit-member-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.target).entries());
+    const memberId = body.id;
+    delete body.id;
+    try {
+      const res = await api(`/api/club/members/${memberId}`, { method: 'PATCH', body });
+      showToast(res.message || 'Member updated!', 'success');
+      editMemberModal?.classList.remove('open');
+      await loadClubMembers();
+    } catch (err) {
+      showToast(err.message || 'Failed to update member.', 'error');
     }
   });
 

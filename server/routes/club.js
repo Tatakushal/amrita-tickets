@@ -242,9 +242,60 @@ router.patch('/members/:memberId', (req, res) => {
   ]);
   if (!member) return res.status(404).json({ error: 'Club member not found.' });
 
-  const { can_login, password, designation } = req.body || {};
+  const {
+    name,
+    roll_number,
+    email,
+    phone,
+    designation,
+    department,
+    year,
+    can_login,
+    password,
+  } = req.body || {};
+
   let nextCanLogin = can_login !== undefined ? (can_login ? 1 : 0) : member.can_login;
   let nextHash = member.password_hash;
+
+  const nextName = name !== undefined ? String(name).trim() : member.name;
+  if (!nextName) return res.status(400).json({ error: 'Member name cannot be empty.' });
+
+  let nextEmail = member.email;
+  if (email !== undefined) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+    const dupMember = db.get('SELECT id FROM club_members WHERE LOWER(email) = LOWER(?) AND id != ?', [cleanEmail, member.id]);
+    const dupClub = db.get('SELECT id FROM clubs WHERE LOWER(contact_email) = LOWER(?)', [cleanEmail]);
+    if (dupMember || dupClub) {
+      return res.status(409).json({ error: `Email "${cleanEmail}" is already used by another club or member.` });
+    }
+    nextEmail = cleanEmail;
+  }
+
+  let nextRoll = member.roll_number;
+  if (roll_number !== undefined) {
+    const cleanRoll = normalizeRollNumber(roll_number);
+    const rollKey = canonicalRollKey(cleanRoll);
+    if (rollKey) {
+      const dupRoll = db.get(
+        `SELECT id FROM club_members
+         WHERE club_id = ? AND id != ?
+           AND REPLACE(REPLACE(REPLACE(REPLACE(UPPER(roll_number), '.', ''), '-', ''), '_', ''), ' ', '') = ?`,
+        [req.auth.id, member.id, rollKey]
+      );
+      if (dupRoll) {
+        return res.status(409).json({ error: `Roll number "${cleanRoll}" is already registered in this club.` });
+      }
+    }
+    nextRoll = cleanRoll;
+  }
+
+  const nextDesignation = designation !== undefined ? String(designation).trim() || 'Member' : member.designation;
+  const nextDepartment = department !== undefined ? String(department).trim() : member.department;
+  const nextYear = year !== undefined ? String(year).trim() : member.year;
+  const nextPhone = phone !== undefined ? String(phone).trim() : member.phone;
 
   if (password) {
     if (String(password).length < 6) {
@@ -259,11 +310,13 @@ router.patch('/members/:memberId', (req, res) => {
   }
 
   db.run(
-    `UPDATE club_members SET can_login = ?, password_hash = ?, designation = ? WHERE id = ?`,
-    [nextCanLogin, nextHash, designation !== undefined ? String(designation).trim() : member.designation, member.id]
+    `UPDATE club_members
+     SET name = ?, roll_number = ?, email = ?, phone = ?, designation = ?, department = ?, year = ?, can_login = ?, password_hash = ?
+     WHERE id = ?`,
+    [nextName, nextRoll, nextEmail, nextPhone, nextDesignation, nextDepartment, nextYear, nextCanLogin, nextHash, member.id]
   );
 
-  res.json({ ok: true, message: 'Member access updated.' });
+  res.json({ ok: true, message: `Updated details for ${nextName}.` });
 });
 
 /**
